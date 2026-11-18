@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 2,
+  "id": "review-requests",
+  "name": "Review Requests",
+  "version": "0.1.0",
+  "description": "自分にレビュー依頼されている PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "review-requests",
+        "title": "Review Requests",
+        "icon": "branch",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "agent",
+        "title": "エージェント",
+        "description": "新しいセッションで起動するエージェント",
+        "type": "string",
+        "default": "claude",
+        "enum": ["claude", "codex"],
+        "enumLabels": ["Claude Code", "Codex"]
+      },
+      {
+        "key": "prompt",
+        "title": "最初のプロンプト",
+        "description": "{url} {number} {title} {repo} {author} {branch} を PR の値に置き換える。空ならプロンプトを送らない",
+        "type": "string",
+        "multiline": true,
+        "default": "{url} をレビューしてください。"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "workspace:read" },
+    { "kind": "workspace:create" },
+    { "kind": "agent:launch" },
+    { "kind": "settings:own" }
+  ]
+}
