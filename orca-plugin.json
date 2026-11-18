@@ -15,7 +15,7 @@
       {
         "id": "review-requests",
         "title": "Review Requests",
-        "icon": "branch",
+        "icon": "bell",
         "entry": "src/panel.tsx",
         "ui": "components"
       }
@@ -71,7 +71,7 @@
       {
         "id": "review-requests",
         "text": "レビュー依頼",
-        "icon": "branch",
+        "icon": "bell",
         "tooltip": "自分にレビュー依頼されている open な PR の数"
       }
     ]
