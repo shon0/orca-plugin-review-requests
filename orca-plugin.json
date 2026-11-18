@@ -3,7 +3,7 @@
   "id": "review-requests",
   "name": "Review Requests",
   "version": "0.1.0",
-  "description": "自分にレビュー依頼されている PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。",
+  "description": "自分にレビュー依頼されている PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -22,13 +22,34 @@
     ],
     "settings": [
       {
+        "key": "autoStart",
+        "title": "新しいレビュー依頼で自動起動する",
+        "description": "定期的に確認し、まだセッションを作っていない PR について worktree とエージェントを起動する。画面は切り替えず、通知で知らせる。1 回に 5 件まで",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "intervalMinutes",
+        "title": "確認する間隔（分）",
+        "type": "integer",
+        "default": 5,
+        "minimum": 1,
+        "maximum": 120
+      },
+      {
         "key": "agent",
         "title": "エージェント",
         "description": "新しいセッションで起動するエージェント",
         "type": "string",
         "default": "claude",
-        "enum": ["claude", "codex"],
-        "enumLabels": ["Claude Code", "Codex"]
+        "enum": [
+          "claude",
+          "codex"
+        ],
+        "enumLabels": [
+          "Claude Code",
+          "Codex"
+        ]
       },
       {
         "key": "prompt",
@@ -38,12 +59,34 @@
         "multiline": true,
         "default": "{url} をレビューしてください。"
       }
+    ],
+    "statusBarItems": [
+      {
+        "id": "review-requests",
+        "text": "レビュー依頼",
+        "icon": "branch",
+        "tooltip": "自分にレビュー依頼されている open な PR の数"
+      }
     ]
   },
   "capabilities": [
-    { "kind": "workspace:read" },
-    { "kind": "workspace:create" },
-    { "kind": "agent:launch" },
-    { "kind": "settings:own" }
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:launch"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
   ]
 }

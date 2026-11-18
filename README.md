@@ -9,13 +9,20 @@ Orca の右サイドバーに、自分にレビュー依頼されている open 
 
 ## 設定（Orca の Settings → Plugins → Review Requests）
 
+- 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
+- 確認する間隔（分）: 既定は 5 分。ステータスバーの件数もこの間隔で更新する
+
 - エージェント: `claude` か `codex`
 - 最初のプロンプト: `{url}` `{number}` `{title}` `{repo}` `{author}` `{branch}` を PR の値に置き換える。空なら送らない
 
 ## 動き
 
-1. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>`（fork の PR でも取れる）
-2. `origin/pr/<番号>` を base に `review-<番号>` という worktree を作り、エージェントを起動して開く
+1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す
+2. 同じプロジェクトに `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
+3. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>` で PR の head を取る（fork の PR でも取れる）
+4. `origin/pr/<番号>` を base に `review-<番号>` という worktree を作り、エージェントを起動して開く
+
+一度セッションを作った PR は記録し、自動起動では二度と起動しない。再レビューを依頼されても起動しない。
 
 ## 開発
 
