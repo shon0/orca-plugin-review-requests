@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { fillPrompt, pickNew, repoOf } from './worker'
+import { approvedBy, fillPrompt, pickNew, repoOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', isDraft: false, updatedAt: '' }
@@ -18,4 +18,12 @@ test('picks PRs not started or failed before, at most five', () => {
   const prs = [1, 2, 3, 4, 5, 6, 7].map(pr)
   assert.deepEqual(pickNew(prs, new Set(['a/b#1', 'a/b#3'])).map((p) => p.number), [2, 4, 5, 6, 7])
   assert.deepEqual(pickNew(prs, new Set()).length, 5)
+})
+
+test('approved means my latest verdict is APPROVED', () => {
+  const r = (login: string, state: string, submittedAt: string) => ({ author: { login }, state, submittedAt })
+  assert.equal(approvedBy([r('me', 'APPROVED', '2026-01-02'), r('me', 'COMMENTED', '2026-01-03')], 'me'), true)
+  assert.equal(approvedBy([r('me', 'APPROVED', '2026-01-01'), r('me', 'CHANGES_REQUESTED', '2026-01-02')], 'me'), false)
+  assert.equal(approvedBy([r('other', 'APPROVED', '2026-01-01')], 'me'), false)
+  assert.equal(approvedBy([], 'me'), false)
 })

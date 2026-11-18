@@ -37,6 +37,13 @@
         "maximum": 120
       },
       {
+        "key": "autoRemove",
+        "title": "Approve した PR の worktree を自動で消す",
+        "description": "このプラグインが作った review-<番号> の worktree を、自分の最新のレビューが Approve になったら消す。未 commit の変更がある worktree と、エージェントが作業中の worktree は消さない",
+        "type": "boolean",
+        "default": true
+      },
+      {
         "key": "agent",
         "title": "エージェント",
         "description": "新しいセッションで起動するエージェント",

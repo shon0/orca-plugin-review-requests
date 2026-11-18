@@ -7,7 +7,10 @@ import type { ReviewPr } from './protocol'
 
 const run = promisify(execFile)
 // Orca started from the Dock has a minimal PATH; gh and git live in Homebrew.
-const env = { ...process.env, PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH ?? ''}` }
+const env = {
+  ...process.env,
+  PATH: `/opt/homebrew/bin:/usr/local/bin:/Applications/Orca.app/Contents/Resources/bin:${process.env.PATH ?? ''}`
+}
 
 export function fillPrompt(template: string, pr: ReviewPr, branch: string): string {
   const values: Record<string, string> = {
@@ -23,6 +26,7 @@ export function repoOf(url: string): string | null {
 }
 
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
+const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once you approve
 const MAX_AUTO_STARTS = 5
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
@@ -45,6 +49,16 @@ export function pickNew(prs: ReviewPr[], skip: Set<string>, max = MAX_AUTO_START
   return prs.filter((pr) => !skip.has(keyOf(pr))).slice(0, max)
 }
 
+type Review = { author?: { login?: string } | null; state: string; submittedAt?: string }
+
+/** Whether `login`'s latest review that sets a verdict is an approval; later comments keep it. */
+export function approvedBy(reviews: Review[], login: string): boolean {
+  const verdicts = reviews
+    .filter((r) => r.author?.login === login && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
+    .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''))
+  return verdicts.at(-1)?.state === 'APPROVED'
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined
 
 export default function activate(orca: OrcaWorkerApi): void {
@@ -54,6 +68,42 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function started(): Promise<string[]> {
     const value = await orca.storage.get(STARTED)
     return Array.isArray(value) ? (value as string[]) : []
+  }
+
+  async function tracked(): Promise<Record<string, string>> {
+    const value = await orca.storage.get(TRACKED)
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, string>) : {}
+  }
+
+  let login: string | undefined
+
+  /** Removes the review worktrees of PRs you approved. Never forces: Git keeps a dirty worktree. */
+  async function removeApproved(): Promise<void> {
+    const entries = Object.entries(await tracked())
+    if (!entries.length) return
+    login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim()
+    const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+    for (const [key, workspaceId] of entries) {
+      const workspace = workspaces.find((w) => w.id === workspaceId)
+      const forget = async () => {
+        const { [key]: _, ...rest } = await tracked()
+        await orca.storage.set(TRACKED, rest)
+      }
+      if (!workspace) { await forget(); continue } // removed by hand
+      // Do not pull the worktree from under an agent that is still busy in it.
+      if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') continue
+      const [repo, number] = key.split('#')
+      try {
+        const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'reviews'], { env })
+        if (!approvedBy(JSON.parse(stdout).reviews ?? [], login)) continue
+        await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
+        await forget()
+        await orca.host.call('notifications.show', { title: 'Approve した PR の worktree を消しました', body: `${key} ${workspace.name}` })
+      } catch (e) {
+        // A dirty worktree lands here every poll; log only, the next poll tries again.
+        orca.log(`remove ${key} failed: ${(e as Error).message}`)
+      }
+    }
   }
 
   /** Opens the PR's existing review worktree, or creates one and starts the agent. */
@@ -105,6 +155,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       const result = await startPr(pr, open)
       const keys = await started()
       if (!keys.includes(key)) await orca.storage.set(STARTED, [...keys, key])
+      await orca.storage.set(TRACKED, { ...(await tracked()), [key]: result.workspaceId })
       return result
     } finally {
       inFlight.delete(key)
@@ -116,6 +167,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'accent' : 'neutral'
     })
+    if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])
     for (const pr of pickNew(prs, skip)) {
