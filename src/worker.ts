@@ -169,7 +169,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     latest = { prs, fetchedAt: Date.now() }
     orca.panels.post('prs.changed', latest)
     await orca.host.call('statusBar.update', {
-      id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'accent' : 'neutral'
+      id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'warning' : 'neutral'
     })
     return latest
   }
