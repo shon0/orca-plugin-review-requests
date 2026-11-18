@@ -10,10 +10,10 @@ const starting = atom<string | null>(null)
 
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
-async function load(): Promise<void> {
+async function load(refresh = false): Promise<void> {
   set(error, null)
   try {
-    set(prs, await plugin.request('prs.list', undefined, { timeoutMs: 60000 }))
+    set(prs, await plugin.request('prs.list', { refresh }, { timeoutMs: 60000 }))
   } catch (e) {
     set(error, `PR を取得できませんでした: ${(e as Error).message}`)
   }
@@ -33,7 +33,8 @@ async function start(pr: ReviewPr): Promise<void> {
   }
 }
 
-export function setup(_ctx: PanelContext): void {
+export function setup(ctx: PanelContext): void {
+  ctx.subscriptions.push(plugin.on('prs.changed', (list) => set(prs, list)))
   void load()
 }
 
@@ -45,7 +46,7 @@ export default function Panel() {
     <Stack gap="sm">
       <Row justify="between">
         <Text weight="semibold">レビュー依頼 {list ? `(${list.length})` : ''}</Text>
-        <IconButton icon="refresh" label="再読み込み" onPress={load} />
+        <IconButton icon="refresh" label="再読み込み" onPress={() => load(true)} />
       </Row>
       {message && <Callout tone="danger" icon="error">{message}</Callout>}
       {busy && <Spinner label={`${busy} のセッションを作成中`} />}

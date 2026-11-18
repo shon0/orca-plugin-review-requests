@@ -162,11 +162,20 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
-  async function poll(): Promise<void> {
+  let latest: ReviewPr[] | undefined // the last fetch, so opening a panel needs no gh call
+
+  async function fetchPrs(): Promise<ReviewPr[]> {
     const prs = await listPrs()
+    latest = prs
+    orca.panels.post('prs.changed', prs)
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'accent' : 'neutral'
     })
+    return prs
+  }
+
+  async function poll(): Promise<void> {
+    const prs = await fetchPrs()
     if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])
@@ -192,7 +201,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     timer = setTimeout(loop, Math.max(1, minutes) * 60_000)
   }
 
-  orca.panels.handle('prs.list', () => listPrs())
+  orca.panels.handle('prs.list', async ({ refresh }) => (!refresh && latest) || fetchPrs())
   orca.panels.handle('prs.start', async (pr) => ({ workspaceId: (await startOnce(pr, true)).workspaceId }))
   void loop()
 }

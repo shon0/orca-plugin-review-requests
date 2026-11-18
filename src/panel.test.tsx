@@ -6,15 +6,22 @@ const pr: ReviewPr = { repo: 'a/b', number: 7, title: 'Fix it', url: 'https://x/
 
 test('lists PRs and starts a session on press', async () => {
   const started: ReviewPr[] = []
+  const refreshes: (boolean | undefined)[] = []
   const host = mockHost({
     requests: {
-      'prs.list': () => [pr],
+      'prs.list': ({ refresh }) => { refreshes.push(refresh); return [pr] },
       'prs.start': (input) => { started.push(input); return { workspaceId: 'w1' } }
     }
   })
   const view = await mount(panel, { host })
   await view.press({ label: 'Fix it' })
   assert.deepEqual(started, [pr])
+
+  await view.press({ label: '再読み込み' })
+  assert.deepEqual(refreshes, [false, true]) // opening uses the cached list; the button fetches
+
+  await view.post('prs.changed', [])
+  assert.ok(view.find({ text: 'レビュー依頼はありません' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
