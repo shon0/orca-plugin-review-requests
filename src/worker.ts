@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { ReviewPr } from './protocol'
+import type { PrList, ReviewPr } from './protocol'
 
 const run = promisify(execFile)
 // Orca started from the Dock has a minimal PATH; gh and git live in Homebrew.
@@ -162,20 +162,20 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
-  let latest: ReviewPr[] | undefined // the last fetch, so opening a panel needs no gh call
+  let latest: PrList | undefined // the last fetch, so opening a panel needs no gh call
 
-  async function fetchPrs(): Promise<ReviewPr[]> {
+  async function fetchPrs(): Promise<PrList> {
     const prs = await listPrs()
-    latest = prs
-    orca.panels.post('prs.changed', prs)
+    latest = { prs, fetchedAt: Date.now() }
+    orca.panels.post('prs.changed', latest)
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'accent' : 'neutral'
     })
-    return prs
+    return latest
   }
 
   async function poll(): Promise<void> {
-    const prs = await fetchPrs()
+    const { prs } = await fetchPrs()
     if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])

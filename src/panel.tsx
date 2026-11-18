@@ -2,9 +2,9 @@ import {
   atom, Callout, EmptyState, IconButton, List, ListItem, plugin, read, Row, set, Spinner, Stack, Text,
   type PanelContext
 } from 'orca'
-import type { ReviewPr } from './protocol'
+import type { PrList, ReviewPr } from './protocol'
 
-const prs = atom<ReviewPr[] | null>(null)
+const data = atom<PrList | null>(null)
 const error = atom<string | null>(null)
 const starting = atom<string | null>(null)
 
@@ -13,7 +13,7 @@ const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 async function load(refresh = false): Promise<void> {
   set(error, null)
   try {
-    set(prs, await plugin.request('prs.list', { refresh }, { timeoutMs: 60000 }))
+    set(data, await plugin.request('prs.list', { refresh }, { timeoutMs: 60000 }))
   } catch (e) {
     set(error, `PR を取得できませんでした: ${(e as Error).message}`)
   }
@@ -34,12 +34,13 @@ async function start(pr: ReviewPr): Promise<void> {
 }
 
 export function setup(ctx: PanelContext): void {
-  ctx.subscriptions.push(plugin.on('prs.changed', (list) => set(prs, list)))
+  ctx.subscriptions.push(plugin.on('prs.changed', (payload) => set(data, payload)))
   void load()
 }
 
 export default function Panel() {
-  const list = read(prs)
+  const fetched = read(data)
+  const list = fetched?.prs ?? null
   const busy = read(starting)
   const message = read(error)
   return (
@@ -48,6 +49,7 @@ export default function Panel() {
         <Text weight="semibold">レビュー依頼 {list ? `(${list.length})` : ''}</Text>
         <IconButton icon="refresh" label="再読み込み" onPress={() => load(true)} />
       </Row>
+      {fetched && <Text muted size="xs">最終更新 {new Date(fetched.fetchedAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</Text>}
       {message && <Callout tone="danger" icon="error">{message}</Callout>}
       {busy && <Spinner label={`${busy} のセッションを作成中`} />}
       {list === null ? (
