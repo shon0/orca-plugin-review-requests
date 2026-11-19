@@ -3,7 +3,8 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { AgentState, PrList, ReviewPr } from './protocol'
+import type { AgentStatus, PrList, ReviewPr } from './protocol'
+import { samplePrList } from './sample'
 
 const run = promisify(execFile)
 // Orca started from the Dock has a minimal PATH; gh and git live in Homebrew.
@@ -32,14 +33,14 @@ const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
 async function listPrs(): Promise<ReviewPr[]> {
   const { stdout } = await run('gh', [
-    'search', 'prs', '--review-requested=@me', '--state=open', '--limit=100',
-    '--json', 'number,title,url,repository,author,isDraft,updatedAt'
+    'search', 'prs', '--review-requested=@me', '--state=open', '--draft=false', '--limit=100',
+    '--json', 'number,title,url,repository,author,updatedAt'
   ], { env })
   const rows = JSON.parse(stdout) as any[]
   return rows
     .map((r) => ({
       repo: r.repository.nameWithOwner, number: r.number, title: r.title, url: r.url,
-      author: r.author?.login ?? '', isDraft: r.isDraft, updatedAt: r.updatedAt
+      author: r.author?.login ?? '', updatedAt: r.updatedAt
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
@@ -59,14 +60,14 @@ export function approvedBy(reviews: Review[], login: string): boolean {
   return verdicts.at(-1)?.state === 'APPROVED'
 }
 
-type Workspace = { id: string; status?: { state: AgentState } }
+type Workspace = { id: string; status?: AgentStatus }
 
 /** repo#number -> agent status of its tracked workspace; workspaces gone or without status are left out. */
-export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace[]): Record<string, AgentState> {
-  const byId = new Map(workspaces.map((w) => [w.id, w.status?.state]))
+export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace[]): Record<string, AgentStatus> {
+  const byId = new Map(workspaces.map((w) => [w.id, w.status && { state: w.status.state, unread: w.status.unread }]))
   return Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => {
-    const state = byId.get(id)
-    return state ? [[key, state]] : []
+    const status = byId.get(id)
+    return status ? [[key, status]] : []
   }))
 }
 
@@ -184,16 +185,23 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   let latest: PrList | undefined // the last fetch, so opening a panel needs no gh call
 
-  async function agentStates(): Promise<Record<string, AgentState>> {
+  async function agentStates(): Promise<Record<string, AgentStatus>> {
     const ids = await tracked()
     if (Object.keys(ids).length === 0) return {}
     const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
     return agentStatesOf(ids, workspaces)
   }
 
+  const demo = async () => (await orca.settings.get('demo')) === true
+
   async function fetchPrs(): Promise<PrList> {
-    const prs = await listPrs()
-    latest = { prs, fetchedAt: Date.now(), agents: await agentStates().catch(() => ({})) }
+    if (await demo()) {
+      latest = samplePrList(Date.now())
+    } else {
+      const prs = await listPrs()
+      latest = { prs, fetchedAt: Date.now(), agents: await agentStates().catch(() => ({})) }
+    }
+    const { prs } = latest
     orca.panels.post('prs.changed', latest)
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'warning' : 'neutral'
@@ -203,6 +211,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   async function poll(): Promise<void> {
     const { prs } = await fetchPrs()
+    if (await demo()) return // sample PRs are not real: never start or remove anything for them
     if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])
@@ -228,11 +237,17 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!stopped) timer = setTimeout(loop, Math.max(1, minutes) * 60_000)
   }
 
-  orca.events.on('agent.status.changed', async () => {
-    if (!latest) return
+  orca.settings.onDidChange(() => {
+    fetchPrs().catch((e) => orca.log(`fetch after a settings change failed: ${(e as Error).message}`))
+  })
+  // An agent finishing marks its workspace unread; opening the workspace (workspace.changed) reads it.
+  async function postAgentStates(): Promise<void> {
+    if (!latest || await demo()) return
     latest = { ...latest, agents: await agentStates() }
     orca.panels.post('prs.changed', latest)
-  })
+  }
+  orca.events.on('agent.status.changed', postAgentStates)
+  orca.events.on('workspace.changed', postAgentStates)
   orca.panels.handle('prs.list', async ({ refresh }) => (!refresh && latest) || fetchPrs())
   orca.panels.handle('prs.start', async (pr) => ({ workspaceId: (await startOnce(pr, true)).workspaceId }))
   void loop()

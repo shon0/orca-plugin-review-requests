@@ -1,8 +1,9 @@
-import { assert, test } from 'orca/testing'
+import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import * as worker from './worker'
 import { agentStatesOf, approvedBy, fillPrompt, pickNew, repoOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
-  const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', isDraft: false, updatedAt: '' }
+  const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
   assert.equal(fillPrompt('{url} {repo}#{number} {branch} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 {nope}')
 })
 
@@ -14,7 +15,7 @@ test('reads owner/repo from GitHub remote URLs', () => {
 })
 
 test('picks PRs not started or failed before, at most five', () => {
-  const pr = (n: number) => ({ repo: 'a/b', number: n, title: '', url: '', author: '', isDraft: false, updatedAt: '' })
+  const pr = (n: number) => ({ repo: 'a/b', number: n, title: '', url: '', author: '', updatedAt: '' })
   const prs = [1, 2, 3, 4, 5, 6, 7].map(pr)
   assert.deepEqual(pickNew(prs, new Set(['a/b#1', 'a/b#3'])).map((p) => p.number), [2, 4, 5, 6, 7])
   assert.deepEqual(pickNew(prs, new Set()).length, 5)
@@ -30,6 +31,19 @@ test('approved means my latest verdict is APPROVED', () => {
 
 test('maps tracked PRs to their workspace agent status, skipping gone ones', () => {
   const ids = { 'a/b#1': 'w1', 'a/b#2': 'w2', 'a/b#3': 'gone' }
-  const workspaces = [{ id: 'w1', status: { state: 'working' as const } }, { id: 'w2' }, { id: 'other', status: { state: 'done' as const } }]
-  assert.deepEqual(agentStatesOf(ids, workspaces), { 'a/b#1': 'working' })
+  const workspaces = [
+    { id: 'w1', status: { state: 'done' as const, unread: true, terminalCount: 1 } },
+    { id: 'w2' },
+    { id: 'other', status: { state: 'working' as const, unread: false } }
+  ]
+  assert.deepEqual(agentStatesOf(ids, workspaces), { 'a/b#1': { state: 'done', unread: true } })
+})
+
+test('demo mode lists the sample PRs and starts nothing', async () => {
+  const w = await mountWorker(worker, { host: mockHost({ settings: { demo: true, autoStart: true } }) })
+  const list = await w.request('prs.list', { refresh: true })
+  assert.deepEqual(list.prs.map((pr) => pr.number), [101, 102, 103, 104])
+  assert.deepEqual(list.agents?.['acme/web#101'], { state: 'working', unread: false })
+  assert.deepEqual(w.refusals, [])
+  await w.deactivate()
 })

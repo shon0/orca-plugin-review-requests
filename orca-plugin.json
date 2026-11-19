@@ -65,11 +65,21 @@
         "type": "string",
         "multiline": true,
         "default": "{url} をレビューしてください。"
+      },
+      {
+        "key": "demo",
+        "title": "見本のデータを表示する",
+        "description": "パネルの見た目を確かめるために、本物の PR の代わりに見本の PR を表示する。見本の PR では、自動起動も worktree の自動削除もしない",
+        "type": "boolean",
+        "default": false
       }
     ],
     "events": [
       {
         "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
       }
     ],
     "statusBarItems": [
@@ -77,7 +87,7 @@
         "id": "review-requests",
         "text": "レビュー依頼",
         "icon": "bell",
-        "tooltip": "自分にレビュー依頼されている open な PR の数"
+        "tooltip": "自分にレビュー依頼されている open な PR（Draft を除く）の数"
       }
     ]
   },

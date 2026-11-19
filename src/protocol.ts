@@ -7,15 +7,16 @@ export type ReviewPr = {
   title: string
   url: string
   author: string
-  isDraft: boolean
   updatedAt: string
 }
 
 /** Agent status of a workspace, as `workspace.list` reports it. */
 export type AgentState = 'working' | 'permission' | 'done' | 'active' | 'inactive'
+/** A workspace's agent status; `unread`: it has news you have not looked at, as Orca's sidebar marks it. */
+export type AgentStatus = { state: AgentState; unread: boolean }
 
 /** A fetched list, when it was fetched (ms since the epoch), and the agent status of each PR's review worktree by repo#number. */
-export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentState> }
+export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentStatus> }
 
 declare module 'orca' {
   interface PluginRequests {

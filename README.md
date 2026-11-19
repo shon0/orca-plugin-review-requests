@@ -1,6 +1,6 @@
 # Review Requests（Orca プラグイン）
 
-Orca の右サイドバーに、自分にレビュー依頼されている open な PR を一覧するパネルを出す。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
+Orca の右サイドバーに、自分にレビュー依頼されている open な PR（Draft を除く）を一覧するパネルを出す。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
 
 ## 前提
 
@@ -15,6 +15,7 @@ Orca の右サイドバーに、自分にレビュー依頼されている open 
 
 - エージェント: `claude` か `codex`
 - 最初のプロンプト: `{url}` `{number}` `{title}` `{repo}` `{author}` `{branch}` を PR の値に置き換える。空なら送らない
+- 見本のデータを表示する: オンにすると、本物の PR の代わりに見本の PR（`src/sample.ts`）をパネルに出す。パネルの見た目を確かめるためのもので、見本の PR では自動起動も worktree の自動削除もしない。既定はオフ
 
 ## 動き
 
@@ -32,3 +33,14 @@ orca plugin dev watch . --check --json   # 読み込んで、保存ごとに再�
 orca plugin test . --json
 orca plugin validate . --json
 ```
+
+Orca の画面で確かめるときは、設定の「見本のデータを表示する」をオンにする。画面を使わずに確かめるときは、次のシナリオを使う。
+
+`src/panel.check.ts` に、本物の PR がなくてもパネルを確かめられる見本のデータ（シナリオ）がある。シナリオは `list`（AI 実行中と許可待ちの PR を含む一覧）、`empty`（0 件）、`error`（読み込みの失敗）の 3 つで、本物のパネル、ストレージ、ワーカーには触れない。
+
+```sh
+orca plugin check . --json                  # すべてのシナリオを描いて、問題がないかを見る
+orca plugin shot . --scenario list --json   # 1 つのシナリオを PNG にする（.orca/shots/ に保存）
+```
+
+`shot --scenario` は Orca のウィンドウの中で描くので、Orca のウィンドウを隠すか最小化してから実行する。
