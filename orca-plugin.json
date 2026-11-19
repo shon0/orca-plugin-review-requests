@@ -3,7 +3,7 @@
   "id": "review-requests",
   "name": "Review Requests",
   "version": "0.1.0",
-  "description": "自分にレビュー依頼されている PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
+  "description": "自分にレビュー依頼されている PR と、レビューしたがまだ Approve していない PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -87,7 +87,7 @@
         "id": "review-requests",
         "text": "レビュー依頼",
         "icon": "bell",
-        "tooltip": "自分にレビュー依頼されている open な PR（Draft を除く）の数"
+        "tooltip": "レビュー依頼されている PR と、レビューしたがまだ Approve していない PR（open で Draft を除く）の数"
       }
     ]
   },

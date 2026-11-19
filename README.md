@@ -1,15 +1,15 @@
 # Review Requests（Orca プラグイン）
 
-Orca の右サイドバーに、自分にレビュー依頼されている open な PR（Draft を除く）を一覧するパネルを出す。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
+Orca の右サイドバーに、自分にレビュー依頼されている open な PR と、自分がレビューしたがまだ Approve していない open な PR を一覧するパネルを出す（Draft を除く）。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
 
 ## 前提
 
-- `gh` にログインしている（`gh search prs --review-requested=@me` で取る）
+- `gh` にログインしている（`gh search prs --review-requested=@me` と `--reviewed-by=@me` で取る）
 - PR のリポジトリが Orca にプロジェクトとして登録されている（このマシンのもの）
 
 ## 設定（Orca の Settings → Plugins → Review Requests）
 
-- 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
+- 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。対象はレビュー依頼されている PR だけで、レビュー済みで一覧に残っている PR は起動しない。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
 - Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）`review-<番号>` の worktree を、自分の最新のレビューが Approve になったら `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン
 - 確認する間隔（分）: 既定は 5 分。ステータスバーの件数もこの間隔で更新する
 

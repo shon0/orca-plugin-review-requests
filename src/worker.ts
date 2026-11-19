@@ -31,18 +31,34 @@ const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, re
 const MAX_AUTO_STARTS = 5
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
-async function listPrs(): Promise<ReviewPr[]> {
+async function searchPrs(filter: string): Promise<ReviewPr[]> {
   const { stdout } = await run('gh', [
-    'search', 'prs', '--review-requested=@me', '--state=open', '--draft=false', '--limit=100',
+    'search', 'prs', filter, '--state=open', '--draft=false', '--limit=100',
     '--json', 'number,title,url,repository,author,updatedAt'
   ], { env })
-  const rows = JSON.parse(stdout) as any[]
-  return rows
-    .map((r) => ({
-      repo: r.repository.nameWithOwner, number: r.number, title: r.title, url: r.url,
-      author: r.author?.login ?? '', updatedAt: r.updatedAt
-    }))
+  return (JSON.parse(stdout) as any[]).map((r) => ({
+    repo: r.repository.nameWithOwner, number: r.number, title: r.title, url: r.url,
+    author: r.author?.login ?? '', updatedAt: r.updatedAt
+  }))
+}
+
+/** Requested PRs, then reviewed ones not already requested marked `reviewed`, newest first. */
+export function mergePrs(requested: ReviewPr[], reviewed: ReviewPr[]): ReviewPr[] {
+  const keys = new Set(requested.map(keyOf))
+  return [...requested, ...reviewed.filter((pr) => !keys.has(keyOf(pr))).map((pr) => ({ ...pr, reviewed: true }))]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
+/** Open PRs requesting your review, and those you reviewed whose latest verdict of yours is not an approval. */
+async function listPrs(login: string): Promise<ReviewPr[]> {
+  const [requested, reviewed] = await Promise.all([searchPrs('--review-requested=@me'), searchPrs('--reviewed-by=@me')])
+  const keys = new Set(requested.map(keyOf))
+  const approved = await Promise.all(reviewed.map(async (pr) => {
+    if (keys.has(keyOf(pr))) return false
+    const { stdout } = await run('gh', ['pr', 'view', String(pr.number), '-R', pr.repo, '--json', 'reviews'], { env })
+    return approvedBy(JSON.parse(stdout).reviews ?? [], login)
+  }))
+  return mergePrs(requested, reviewed.filter((_, i) => !approved[i]))
 }
 
 /** PRs to auto-start: not started before and not skipped, newest first, at most `max`. */
@@ -90,12 +106,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
 
   let login: string | undefined
+  const me = async () => (login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim())
 
   /** Removes the review worktrees of PRs you approved. Never forces: Git keeps a dirty worktree. */
   async function removeApproved(): Promise<void> {
     const entries = Object.entries(await tracked())
     if (!entries.length) return
-    login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim()
+    const login = await me()
     const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
     for (const [key, workspaceId] of entries) {
       const workspace = workspaces.find((w) => w.id === workspaceId)
@@ -198,7 +215,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (await demo()) {
       latest = samplePrList(Date.now())
     } else {
-      const prs = await listPrs()
+      const prs = await listPrs(await me())
       latest = { prs, fetchedAt: Date.now(), agents: await agentStates().catch(() => ({})) }
     }
     const { prs } = latest
@@ -215,7 +232,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])
-    for (const pr of pickNew(prs, skip)) {
+    // Auto-start answers review requests only, not PRs you already reviewed.
+    for (const pr of pickNew(prs.filter((pr) => !pr.reviewed), skip)) {
       try {
         const { created } = await startOnce(pr, false)
         if (created) await orca.host.call('notifications.show', { title: 'レビューのセッションを起動しました', body: `${keyOf(pr)} ${pr.title}` })

@@ -8,6 +8,8 @@ export type ReviewPr = {
   url: string
   author: string
   updatedAt: string
+  /** Listed only because you reviewed it without approving; no review is requested from you now. */
+  reviewed?: boolean
 }
 
 /** Agent status of a workspace, as `workspace.list` reports it. */

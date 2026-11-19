@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, fillPrompt, pickNew, repoOf } from './worker'
+import { agentStatesOf, approvedBy, fillPrompt, mergePrs, pickNew, repoOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -46,4 +46,10 @@ test('demo mode lists the sample PRs and starts nothing', async () => {
   assert.deepEqual(list.agents?.['acme/web#101'], { state: 'working', unread: false })
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
+})
+
+test('merges reviewed PRs after dropping requested ones, newest first', () => {
+  const pr = (n: number, updatedAt: string) => ({ repo: 'a/b', number: n, title: '', url: '', author: '', updatedAt })
+  const merged = mergePrs([pr(1, '2026-01-01'), pr(2, '2026-01-03')], [pr(2, '2026-01-03'), pr(3, '2026-01-02')])
+  assert.deepEqual(merged.map((p) => [p.number, p.reviewed]), [[2, undefined], [3, true], [1, undefined]])
 })
