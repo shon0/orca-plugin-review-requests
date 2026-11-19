@@ -71,8 +71,10 @@ export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
+let stopped = false // set by deactivate, so a poll still running then schedules no next one
 
 export default function activate(orca: OrcaWorkerApi): void {
+  stopped = false
   const inFlight = new Set<string>()
   const failed = new Set<string>() // auto-start failures, retried after the worker restarts
 
@@ -223,7 +225,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       orca.log(`poll failed: ${(e as Error).message}`)
     }
     const minutes = Number(await orca.settings.get('intervalMinutes').catch(() => 5)) || 5
-    timer = setTimeout(loop, Math.max(1, minutes) * 60_000)
+    if (!stopped) timer = setTimeout(loop, Math.max(1, minutes) * 60_000)
   }
 
   orca.events.on('agent.status.changed', async () => {
@@ -237,5 +239,6 @@ export default function activate(orca: OrcaWorkerApi): void {
 }
 
 export function deactivate(): void {
+  stopped = true
   clearTimeout(timer)
 }
