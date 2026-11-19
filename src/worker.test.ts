@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, fillPrompt, mergePrs, pickNew, repoOf } from './worker'
+import { agentStatesOf, approvedBy, fillPrompt, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -52,4 +52,11 @@ test('merges reviewed PRs after dropping requested ones, newest first', () => {
   const pr = (n: number, updatedAt: string) => ({ repo: 'a/b', number: n, title: '', url: '', author: '', updatedAt })
   const merged = mergePrs([pr(1, '2026-01-01'), pr(2, '2026-01-03')], [pr(2, '2026-01-03'), pr(3, '2026-01-02')])
   assert.deepEqual(merged.map((p) => [p.number, p.reviewed]), [[2, undefined], [3, true], [1, undefined]])
+})
+
+test('names the workspace after the ticket ID that starts the title, else the PR number', () => {
+  const pr = (title: string) => ({ repo: 'a/b', number: 7, title, url: '', author: '', updatedAt: '' })
+  assert.equal(workspaceNameOf(pr('[SMAL-2618] 確認画面を作る')), 'review-SMAL-2618')
+  assert.equal(workspaceNameOf(pr('SMAL-2806 URL を削除する')), 'review-SMAL-2806')
+  assert.equal(workspaceNameOf(pr('Merge release into master')), 'review-7')
 })

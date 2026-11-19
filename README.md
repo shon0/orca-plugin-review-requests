@@ -10,7 +10,7 @@ Orca の右サイドバーに、自分にレビュー依頼されている open 
 ## 設定（Orca の Settings → Plugins → Review Requests）
 
 - 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。対象はレビュー依頼されている PR だけで、レビュー済みで一覧に残っている PR は起動しない。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
-- Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）`review-<番号>` の worktree を、自分の最新のレビューが Approve になったら `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン
+- Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）review の worktree を、自分の最新のレビューが Approve になったら `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン
 - 確認する間隔（分）: 既定は 5 分。ステータスバーの件数もこの間隔で更新する
 
 - エージェント: `claude` か `codex`
@@ -20,9 +20,9 @@ Orca の右サイドバーに、自分にレビュー依頼されている open 
 ## 動き
 
 1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す
-2. 同じプロジェクトに `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
+2. この PR のためにプラグインが作った worktree か、同じプロジェクトの `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
 3. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>` で PR の head を取る（fork の PR でも取れる）
-4. `origin/pr/<番号>` を base に `review-<番号>` という worktree を作り、エージェントを起動して開く
+4. `origin/pr/<番号>` を base に worktree を作り、エージェントを起動して開く。名前は PR のタイトルの先頭のチケット ID（`[SMAL-2618] …` や `SMAL-2806 …`）を使って `review-SMAL-2618` にし、チケット ID がなければ `review-<番号>` にする。同じプロジェクトに同じ名前の worktree がもうあれば（同じチケットの別の PR のものなど）、`review-SMAL-2618-<番号>` にする
 
 一度セッションを作った PR は記録し、自動起動では二度と起動しない。再レビューを依頼されても起動しない。
 

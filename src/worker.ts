@@ -61,6 +61,13 @@ async function listPrs(login: string): Promise<ReviewPr[]> {
   return mergePrs(requested, reviewed.filter((_, i) => !approved[i]))
 }
 
+/** review-<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else review-<number>. */
+// shortcut: a title starting with a look-alike such as "UTF-8 …" names it review-UTF-8; harmless, only the name.
+export function workspaceNameOf(pr: ReviewPr): string {
+  const ticket = pr.title.match(/^\[?([A-Z][A-Z0-9]+-\d+)\]?(?=\s|$)/)?.[1]
+  return `review-${ticket ?? pr.number}`
+}
+
 /** PRs to auto-start: not started before and not skipped, newest first, at most `max`. */
 export function pickNew(prs: ReviewPr[], skip: Set<string>, max = MAX_AUTO_STARTS): ReviewPr[] {
   return prs.filter((pr) => !skip.has(keyOf(pr))).slice(0, max)
@@ -149,13 +156,18 @@ export default function activate(orca: OrcaWorkerApi): void {
     const project = candidates.find((_, i) => repos[i] === pr.repo.toLowerCase())
     if (!project) throw new Error(`${pr.repo} が Orca のプロジェクトにありません。先にプロジェクトとして追加してください`)
 
-    const name = `review-${pr.number}`
     const { workspaces } = await orca.host.call('workspace.list', {})
-    const existing = workspaces.find((w) => w.projectId === project.id && w.name === name)
+    const inProject = (name: string) => workspaces.find((w) => w.projectId === project.id && w.name === name)
+    // The one this plugin made for the PR, or one named review-<number> as before ticket IDs.
+    const trackedId = (await tracked())[keyOf(pr)]
+    const existing = workspaces.find((w) => w.id === trackedId) ?? inProject(`review-${pr.number}`)
     if (existing) {
       if (open) await orca.host.call('workspace.open', { workspaceId: existing.id })
       return { workspaceId: existing.id, created: false }
     }
+
+    let name = workspaceNameOf(pr)
+    if (inProject(name)) name = `${name}-${pr.number}` // another PR of the same ticket has it
 
     // refs/pull/N/head works for fork PRs too, unlike the head branch name.
     const base = `origin/pr/${pr.number}`
