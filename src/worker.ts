@@ -150,10 +150,17 @@ export default function activate(orca: OrcaWorkerApi): void {
       hostId: project.hostId ?? undefined,
       name,
       baseBranch: base,
-      agent,
-      ...(prompt ? { prompt } : {}),
       open
     })
+    // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
+    try {
+      await run('orca', [
+        'agent', 'launch', '--agent', agent, '--worktree', workspaceId, '--surface', 'chat',
+        ...(prompt ? ['--prompt', prompt] : []), ...(open ? ['--focus'] : []), '--json'
+      ], { env })
+    } catch (e) {
+      throw new Error(`ワークスペース ${workspaceId} は作りましたが、エージェントを起動できませんでした: ${(e as Error).message}`)
+    }
     return { workspaceId, created: true }
   }
 
