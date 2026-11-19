@@ -19,6 +19,13 @@ export function rowsOf(list: PrList): PrRow[] {
   return list.prs.map(rowOf).sort((a, b) => a.rank - b.rank) // stable, so the list's order stays within a rank
 }
 
+/** rowsOf grouped by repository, repositories in the order their first row comes. */
+export function sectionsOf(list: PrList): { repo: string; rows: PrRow[] }[] {
+  const byRepo = new Map<string, PrRow[]>()
+  for (const row of rowsOf(list)) byRepo.set(row.pr.repo, [...(byRepo.get(row.pr.repo) ?? []), row])
+  return [...byRepo].map(([repo, rows]) => ({ repo, rows }))
+}
+
 const data = atom<PrList | null>(null)
 // `retry`: the list failed to load, so the callout offers to load it again.
 const error = atom<{ title: string; detail: string; retry?: boolean } | null>(null)
@@ -87,19 +94,26 @@ export default function Panel() {
           <Button icon="refresh" onPress={() => load(true)}>再読み込み</Button>
         </EmptyState>
       ) : (
-        <List label="レビュー依頼されている PR">
-          {rowsOf(fetched!).map(({ pr, badge }) => (
-            <ListItem
-              title={pr.title}
-              description={`${pr.repo}#${pr.number} · ${pr.author}`}
-              icon="branch"
-              disabled={busy !== null}
-              onPress={() => start(pr)}
-            >
-              {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
-            </ListItem>
+        <Stack gap="md">
+          {sectionsOf(fetched!).map(({ repo, rows }) => (
+            <Stack gap="xs">
+              <Text size="xs" muted weight="semibold">{repo}</Text>
+              <List label={`${repo} の PR`}>
+                {rows.map(({ pr, badge }) => (
+                  <ListItem
+                    title={pr.title}
+                    description={`#${pr.number} · ${pr.author}`}
+                    icon="branch"
+                    disabled={busy !== null}
+                    onPress={() => start(pr)}
+                  >
+                    {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
+                  </ListItem>
+                ))}
+              </List>
+            </Stack>
           ))}
-        </List>
+        </Stack>
       )}
     </Stack>
   )

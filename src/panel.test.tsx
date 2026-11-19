@@ -1,6 +1,6 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
-import { rowsOf } from './panel'
+import { rowsOf, sectionsOf } from './panel'
 import type { ReviewPr } from './protocol'
 
 const pr: ReviewPr = { repo: 'a/b', number: 7, title: 'Fix it', url: 'https://x/7', author: 'me', updatedAt: '2026-11-18T00:00:00Z' }
@@ -57,4 +57,13 @@ test('rows name the agent state in a badge, the ones that need you first', () =>
     }
   })
   assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [3, 'running'], [1, undefined], [5, undefined], [6, undefined]])
+})
+
+test('groups rows by repository, only repositories with PRs, in first-row order', () => {
+  const sections = sectionsOf({
+    prs: [{ ...pr, repo: 'x/y', number: 1 }, { ...pr, number: 2 }, { ...pr, repo: 'x/y', number: 3 }],
+    fetchedAt: 0,
+    agents: { 'a/b#2': { state: 'permission', unread: false } }
+  })
+  assert.deepEqual(sections.map((s) => [s.repo, s.rows.map((r) => r.pr.number)]), [['a/b', [2]], ['x/y', [1, 3]]])
 })
