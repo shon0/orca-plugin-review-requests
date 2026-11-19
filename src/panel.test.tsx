@@ -21,6 +21,10 @@ test('lists PRs and starts a session on press', async () => {
   await view.press({ label: '再読み込み' })
   assert.deepEqual(refreshes, [false, true]) // opening uses the cached list; the button fetches
 
+  assert.equal(view.find({ text: 'AI 実行中' }), null)
+  await view.post('prs.changed', { prs: [pr], fetchedAt: Date.now(), agents: { 'a/b#7': 'working' } })
+  assert.ok(view.find({ text: 'AI 実行中' }))
+
   await view.post('prs.changed', { prs: [], fetchedAt: Date.now() })
   assert.ok(view.find({ text: 'レビュー依頼はありません' }))
   assert.deepEqual(view.errors, [])

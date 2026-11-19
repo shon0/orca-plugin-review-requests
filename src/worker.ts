@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { PrList, ReviewPr } from './protocol'
+import type { AgentState, PrList, ReviewPr } from './protocol'
 
 const run = promisify(execFile)
 // Orca started from the Dock has a minimal PATH; gh and git live in Homebrew.
@@ -57,6 +57,17 @@ export function approvedBy(reviews: Review[], login: string): boolean {
     .filter((r) => r.author?.login === login && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
     .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''))
   return verdicts.at(-1)?.state === 'APPROVED'
+}
+
+type Workspace = { id: string; status?: { state: AgentState } }
+
+/** repo#number -> agent status of its tracked workspace; workspaces gone or without status are left out. */
+export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace[]): Record<string, AgentState> {
+  const byId = new Map(workspaces.map((w) => [w.id, w.status?.state]))
+  return Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => {
+    const state = byId.get(id)
+    return state ? [[key, state]] : []
+  }))
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -164,9 +175,16 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   let latest: PrList | undefined // the last fetch, so opening a panel needs no gh call
 
+  async function agentStates(): Promise<Record<string, AgentState>> {
+    const ids = await tracked()
+    if (Object.keys(ids).length === 0) return {}
+    const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+    return agentStatesOf(ids, workspaces)
+  }
+
   async function fetchPrs(): Promise<PrList> {
     const prs = await listPrs()
-    latest = { prs, fetchedAt: Date.now() }
+    latest = { prs, fetchedAt: Date.now(), agents: await agentStates().catch(() => ({})) }
     orca.panels.post('prs.changed', latest)
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'warning' : 'neutral'
@@ -201,6 +219,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     timer = setTimeout(loop, Math.max(1, minutes) * 60_000)
   }
 
+  orca.events.on('agent.status.changed', async () => {
+    if (!latest) return
+    latest = { ...latest, agents: await agentStates() }
+    orca.panels.post('prs.changed', latest)
+  })
   orca.panels.handle('prs.list', async ({ refresh }) => (!refresh && latest) || fetchPrs())
   orca.panels.handle('prs.start', async (pr) => ({ workspaceId: (await startOnce(pr, true)).workspaceId }))
   void loop()

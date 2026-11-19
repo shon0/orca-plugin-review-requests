@@ -11,8 +11,11 @@ export type ReviewPr = {
   updatedAt: string
 }
 
-/** A fetched list and when it was fetched (ms since the epoch). */
-export type PrList = { prs: ReviewPr[]; fetchedAt: number }
+/** Agent status of a workspace, as `workspace.list` reports it. */
+export type AgentState = 'working' | 'permission' | 'done' | 'active' | 'inactive'
+
+/** A fetched list, when it was fetched (ms since the epoch), and the agent status of each PR's review worktree by repo#number. */
+export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentState> }
 
 declare module 'orca' {
   interface PluginRequests {
@@ -22,7 +25,7 @@ declare module 'orca' {
     'prs.start': { input: ReviewPr; output: { workspaceId: string } }
   }
   interface PluginPanelEvents {
-    /** Posted to open panels after every fetch. */
+    /** Posted to open panels after every fetch and agent status change. */
     'prs.changed': PrList
   }
 }

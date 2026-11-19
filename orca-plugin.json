@@ -67,6 +67,11 @@
         "default": "{url} をレビューしてください。"
       }
     ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ],
     "statusBarItems": [
       {
         "id": "review-requests",
@@ -85,6 +90,9 @@
     },
     {
       "kind": "workspace:create"
+    },
+    {
+      "kind": "agent:read"
     },
     {
       "kind": "agent:launch"

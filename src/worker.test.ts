@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { approvedBy, fillPrompt, pickNew, repoOf } from './worker'
+import { agentStatesOf, approvedBy, fillPrompt, pickNew, repoOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', isDraft: false, updatedAt: '' }
@@ -26,4 +26,10 @@ test('approved means my latest verdict is APPROVED', () => {
   assert.equal(approvedBy([r('me', 'APPROVED', '2026-01-01'), r('me', 'CHANGES_REQUESTED', '2026-01-02')], 'me'), false)
   assert.equal(approvedBy([r('other', 'APPROVED', '2026-01-01')], 'me'), false)
   assert.equal(approvedBy([], 'me'), false)
+})
+
+test('maps tracked PRs to their workspace agent status, skipping gone ones', () => {
+  const ids = { 'a/b#1': 'w1', 'a/b#2': 'w2', 'a/b#3': 'gone' }
+  const workspaces = [{ id: 'w1', status: { state: 'working' as const } }, { id: 'w2' }, { id: 'other', status: { state: 'done' as const } }]
+  assert.deepEqual(agentStatesOf(ids, workspaces), { 'a/b#1': 'working' })
 })

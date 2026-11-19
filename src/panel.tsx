@@ -1,8 +1,14 @@
 import {
-  atom, Callout, EmptyState, IconButton, List, ListItem, plugin, read, Row, set, Spinner, Stack, Text,
+  atom, Badge, Callout, EmptyState, IconButton, List, ListItem, plugin, read, Row, set, Spinner, Stack, Text,
   type PanelContext
 } from 'orca'
-import type { PrList, ReviewPr } from './protocol'
+import type { AgentState, PrList, ReviewPr } from './protocol'
+
+// Only states where the agent is still at it; done or idle shows nothing.
+const AGENT_BADGES: Partial<Record<AgentState, { text: string; tone: 'accent' | 'warning' }>> = {
+  working: { text: 'AI 実行中', tone: 'accent' },
+  permission: { text: 'AI 許可待ち', tone: 'warning' }
+}
 
 const data = atom<PrList | null>(null)
 const error = atom<string | null>(null)
@@ -58,15 +64,20 @@ export default function Panel() {
         <EmptyState icon="check" title="レビュー依頼はありません" />
       ) : (
         <List label="レビュー依頼されている PR">
-          {list.map((pr) => (
-            <ListItem
-              title={`${pr.isDraft ? '[Draft] ' : ''}${pr.title}`}
-              description={`${pr.repo}#${pr.number} · ${pr.author}`}
-              icon="branch"
-              disabled={busy !== null}
-              onPress={() => start(pr)}
-            />
-          ))}
+          {list.map((pr) => {
+            const badge = AGENT_BADGES[fetched?.agents?.[keyOf(pr)] as AgentState]
+            return (
+              <ListItem
+                title={`${pr.isDraft ? '[Draft] ' : ''}${pr.title}`}
+                description={`${pr.repo}#${pr.number} · ${pr.author}`}
+                icon="branch"
+                disabled={busy !== null}
+                onPress={() => start(pr)}
+              >
+                {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
+              </ListItem>
+            )
+          })}
         </List>
       )}
     </Stack>
