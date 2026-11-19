@@ -16,7 +16,8 @@ test('lists PRs and starts a session on press', async () => {
   })
   const view = await mount(panel, { host })
   assert.ok(view.find({ text: /最終更新/ }))
-  await view.press({ label: 'Fix it' })
+  assert.equal(view.find({ type: 'Link' })?.props.href, 'https://x/7')
+  await view.press({ label: '#7 のワークスペースを開く' })
   assert.deepEqual(started, [pr])
 
   await view.press({ label: '再読み込み' })
@@ -37,6 +38,11 @@ test('offers a retry when the list fails to load', async () => {
     }
   })
   const view = await mount(panel, { host })
+  assert.ok(view.find({ text: 'gh failed' }))
+  await view.post('prs.changed', { prs: [pr], fetchedAt: Date.now() })
+  assert.equal(view.find({ text: 'gh failed' }), null) // a list arriving clears the load error
+  calls = 0
+  await view.press({ label: '再読み込み' })
   assert.ok(view.find({ text: 'gh failed' }))
   await view.press({ type: 'Button', text: '再試行' })
   assert.ok(view.find({ type: 'EmptyState' }))

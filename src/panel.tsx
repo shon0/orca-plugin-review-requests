@@ -1,5 +1,5 @@
 import {
-  atom, Badge, Button, Callout, EmptyState, IconButton, List, ListItem, plugin, read, RelativeTime, Row, set, Skeleton,
+  atom, Badge, Button, Callout, EmptyState, IconButton, Link, List, ListItem, plugin, read, RelativeTime, Row, set, Skeleton,
   Spinner, Stack, Text,
   type PanelContext
 } from 'orca'
@@ -57,7 +57,10 @@ async function start(pr: ReviewPr): Promise<void> {
 }
 
 export function setup(ctx: PanelContext): void {
-  ctx.subscriptions.push(plugin.on('prs.changed', (payload) => set(data, payload)))
+  ctx.subscriptions.push(plugin.on('prs.changed', (payload) => {
+    set(data, payload)
+    if (read(error)?.retry) set(error, null) // a list arrived after all, e.g. once a restarted worker polled
+  }))
   void load()
 }
 
@@ -100,14 +103,21 @@ export default function Panel() {
               <Text size="xs" muted weight="semibold">{repo}</Text>
               <List label={`${repo} の PR`}>
                 {rows.map(({ pr, badge }) => (
-                  <ListItem
-                    title={pr.title}
-                    description={`#${pr.number} · ${pr.author}`}
-                    icon="branch"
-                    disabled={busy !== null}
-                    onPress={() => start(pr)}
-                  >
-                    {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
+                  // A pressable ListItem cannot hold a Link, so opening the workspace is its own button.
+                  <ListItem title={pr.title} icon="branch">
+                    <Row justify="between">
+                      <Row gap="xs">
+                        <Link href={pr.url}>#{pr.number}</Link>
+                        <Text muted size="xs">{pr.author}</Text>
+                        {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
+                      </Row>
+                      <IconButton
+                        icon="agent"
+                        label={`#${pr.number} のワークスペースを開く`}
+                        disabled={busy !== null}
+                        onPress={() => start(pr)}
+                      />
+                    </Row>
                   </ListItem>
                 ))}
               </List>
