@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, fillPrompt, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, doneReason, fillPrompt, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -59,4 +59,12 @@ test('names the workspace after the ticket ID that starts the title, else the PR
   assert.equal(workspaceNameOf(pr('[SMAL-2618] 確認画面を作る')), 'review-SMAL-2618')
   assert.equal(workspaceNameOf(pr('SMAL-2806 URL を削除する')), 'review-SMAL-2806')
   assert.equal(workspaceNameOf(pr('Merge release into master')), 'review-7')
+})
+
+test('a merged PR is done even without my approval', () => {
+  const approved = [{ author: { login: 'me' }, state: 'APPROVED', submittedAt: '2026-01-01' }]
+  assert.equal(doneReason({ state: 'MERGED', reviews: [] }, 'me'), 'merged')
+  assert.equal(doneReason({ state: 'OPEN', reviews: approved }, 'me'), 'approved')
+  assert.equal(doneReason({ state: 'OPEN', reviews: [] }, 'me'), null)
+  assert.equal(doneReason({ state: 'CLOSED', reviews: [] }, 'me'), null)
 })

@@ -27,7 +27,7 @@ export function repoOf(url: string): string | null {
 }
 
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
-const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once you approve
+const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once merged or you approve
 const MAX_AUTO_STARTS = 5
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
@@ -83,6 +83,12 @@ export function approvedBy(reviews: Review[], login: string): boolean {
   return verdicts.at(-1)?.state === 'APPROVED'
 }
 
+/** Why a tracked PR's worktree is done with: merged, or approved by `login`; null to keep it. */
+export function doneReason(view: { state?: string; reviews?: Review[] }, login: string): 'merged' | 'approved' | null {
+  if (view.state === 'MERGED') return 'merged'
+  return approvedBy(view.reviews ?? [], login) ? 'approved' : null
+}
+
 type Workspace = { id: string; status?: AgentStatus }
 
 /** repo#number -> agent status of its tracked workspace; workspaces gone or without status are left out. */
@@ -115,8 +121,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   let login: string | undefined
   const me = async () => (login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim())
 
-  /** Removes the review worktrees of PRs you approved. Never forces: Git keeps a dirty worktree. */
-  async function removeApproved(): Promise<void> {
+  /** Removes the review worktrees of PRs merged or approved by you. Never forces: Git keeps a dirty worktree. */
+  async function removeDone(): Promise<void> {
     const entries = Object.entries(await tracked())
     if (!entries.length) return
     const login = await me()
@@ -132,11 +138,13 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') continue
       const [repo, number] = key.split('#')
       try {
-        const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'reviews'], { env })
-        if (!approvedBy(JSON.parse(stdout).reviews ?? [], login)) continue
+        const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'state,reviews'], { env })
+        const reason = doneReason(JSON.parse(stdout), login)
+        if (!reason) continue
         await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
         await forget()
-        await orca.host.call('notifications.show', { title: 'Approve した PR の worktree を消しました', body: `${key} ${workspace.name}` })
+        const title = reason === 'merged' ? 'マージされた PR の worktree を消しました' : 'Approve した PR の worktree を消しました'
+        await orca.host.call('notifications.show', { title, body: `${key} ${workspace.name}` })
       } catch (e) {
         // A dirty worktree lands here every poll; log only, the next poll tries again.
         orca.log(`remove ${key} failed: ${(e as Error).message}`)
@@ -241,7 +249,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function poll(): Promise<void> {
     const { prs } = await fetchPrs()
     if (await demo()) return // sample PRs are not real: never start or remove anything for them
-    if ((await orca.settings.get('autoRemove')) !== false) await removeApproved()
+    if ((await orca.settings.get('autoRemove')) !== false) await removeDone()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])
     // Auto-start answers review requests only, not PRs you already reviewed.
