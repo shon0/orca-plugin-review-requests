@@ -28,6 +28,7 @@ export function repoOf(url: string): string | null {
 
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
 const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once merged or you approve
+const MERGE_TOLD = 'mergeTold' // repo#number of merged PRs whose sessions were told the worktree stayed
 const MAX_AUTO_STARTS = 5
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
@@ -118,6 +119,23 @@ export default function activate(orca: OrcaWorkerApi): void {
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, string>) : {}
   }
 
+  async function mergeTold(): Promise<string[]> {
+    const value = await orca.storage.get(MERGE_TOLD)
+    return Array.isArray(value) ? (value as string[]) : []
+  }
+
+  /** Mails each agent session in the worktree, so it tells you in its chat that the PR merged but the worktree stayed. */
+  async function tellMergedKept(key: string, path: string, error: string): Promise<void> {
+    const { stdout } = await run('orca', ['agent', 'list', '--worktree', `path:${path}`, '--json'], { env })
+    const ids = (JSON.parse(stdout).result?.agents ?? []).map((a: any) => a.orcaSessionId).filter(Boolean)
+    const body = `${key} がマージされましたが、worktree（${path}）を自動で消せませんでした。未 commit の変更があるかもしれません。`
+      + `このことをユーザーにチャットで伝えてください。worktree を消すかどうかはユーザーが決めます。\n\n消せなかった理由: ${error.slice(0, 500)}`
+    for (const id of ids) {
+      await run('orca', ['orchestration', 'send', '--to', `orca_session_id:${id}`, '--type', 'status',
+        '--subject', `${key} がマージされました（worktree は残っています）`, '--body', body, '--json'], { env })
+    }
+  }
+
   let login: string | undefined
   const me = async () => (login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim())
 
@@ -132,22 +150,32 @@ export default function activate(orca: OrcaWorkerApi): void {
       const forget = async () => {
         const { [key]: _, ...rest } = await tracked()
         await orca.storage.set(TRACKED, rest)
+        await orca.storage.set(MERGE_TOLD, (await mergeTold()).filter((k) => k !== key))
       }
       if (!workspace) { await forget(); continue } // removed by hand
       // Do not pull the worktree from under an agent that is still busy in it.
       if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') continue
       const [repo, number] = key.split('#')
+      let reason: ReturnType<typeof doneReason> = null
       try {
         const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'state,reviews'], { env })
-        const reason = doneReason(JSON.parse(stdout), login)
+        reason = doneReason(JSON.parse(stdout), login)
         if (!reason) continue
         await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
         await forget()
         const title = reason === 'merged' ? 'マージされた PR の worktree を消しました' : 'Approve した PR の worktree を消しました'
         await orca.host.call('notifications.show', { title, body: `${key} ${workspace.name}` })
       } catch (e) {
-        // A dirty worktree lands here every poll; log only, the next poll tries again.
+        // A dirty worktree lands here every poll; the next poll tries again. Tell the sessions of a merged PR once.
         orca.log(`remove ${key} failed: ${(e as Error).message}`)
+        if (reason === 'merged' && !(await mergeTold()).includes(key)) {
+          try {
+            await tellMergedKept(key, workspace.path, (e as Error).message)
+            await orca.storage.set(MERGE_TOLD, [...(await mergeTold()), key])
+          } catch (e2) {
+            orca.log(`tell ${key} merged failed: ${(e2 as Error).message}`)
+          }
+        }
       }
     }
   }

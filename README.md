@@ -10,7 +10,7 @@ Orca の右サイドバーに、自分にレビュー依頼されている open 
 ## 設定（Orca の Settings → Plugins → Review Requests）
 
 - 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。対象はレビュー依頼されている PR だけで、レビュー済みで一覧に残っている PR は起動しない。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
-- マージされた PR と Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）review の worktree を、PR がマージされたときか、自分の最新のレビューが Approve になったときに `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン
+- マージされた PR と Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）review の worktree を、PR がマージされたときか、自分の最新のレビューが Approve になったときに `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン。マージされた PR の worktree を消せなかったときは、その worktree のセッションにメッセージを送り、エージェントがチャットで知らせる。知らせるのは PR ごとに 1 回
 - 確認する間隔（分）: 既定は 5 分。ステータスバーの件数もこの間隔で更新する
 
 - エージェント: `claude` か `codex`
