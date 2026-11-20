@@ -29,7 +29,10 @@ export function repoOf(url: string): string | null {
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
 const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once merged or you approve
 const MERGE_TOLD = 'mergeTold' // repo#number of merged PRs whose sessions were told the worktree stayed
+const FRESH = 'fresh' // workspace id -> creation time of review worktrees whose first tabs are still to close
 const MAX_AUTO_STARTS = 5
+const SETUP_QUIET_MS = 2 * 60_000 // setup leaves its shell open, so quiet output is the only sign it finished
+const FRESH_MS = 30 * 60_000
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
 async function searchPrs(filter: string): Promise<ReviewPr[]> {
@@ -90,6 +93,15 @@ export function doneReason(view: { state?: string; reviews?: Review[] }, login: 
   return approvedBy(view.reviews ?? [], login) ? 'approved' : null
 }
 
+type Terminal = { handle: string; title?: string; lastOutputAt?: number }
+
+/** Handles of the tabs Orca opens with a new worktree: its first shell now, and setup once quiet for a while. */
+// shortcut: matched by Orca's default titles; a terminal you open and title the same in that first half hour closes too.
+export function firstTabsToClose(terminals: Terminal[], now: number): string[] {
+  return terminals.filter((t) => t.title === 'Terminal 1' ||
+    (t.title === 'セットアップ' && now - (t.lastOutputAt ?? now) >= SETUP_QUIET_MS)).map((t) => t.handle)
+}
+
 type Workspace = { id: string; status?: AgentStatus }
 
 /** repo#number -> agent status of its tracked workspace; workspaces gone or without status are left out. */
@@ -134,6 +146,36 @@ export default function activate(orca: OrcaWorkerApi): void {
       await run('orca', ['orchestration', 'send', '--to', `orca_session_id:${id}`, '--type', 'status',
         '--subject', `${key} がマージされました（worktree は残っています）`, '--body', body, '--json'], { env })
     }
+  }
+
+  async function freshOf(): Promise<Record<string, number>> {
+    const value = await orca.storage.get(FRESH)
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {}
+  }
+
+  /** Closes the first tabs of review worktrees this plugin created, until each is half an hour old. */
+  async function closeFirstTabs(): Promise<void> {
+    const fresh = await freshOf()
+    if (!Object.keys(fresh).length) return
+    const now = Date.now()
+    const keep: Record<string, number> = {}
+    for (const [id, createdAt] of Object.entries(fresh)) {
+      if (now - createdAt > FRESH_MS) continue
+      keep[id] = createdAt
+      try {
+        const { stdout } = await run('orca', ['terminal', 'list', '--worktree', id, '--json'], { env })
+        const terminals: Terminal[] = JSON.parse(stdout).result?.terminals ?? []
+        const handles = firstTabsToClose(terminals, now)
+        for (const handle of handles) {
+          await run('orca', ['terminal', 'close', '--terminal', handle, '--tab', '--json'], { env })
+        }
+        // Once setup is closed, nothing else opens by itself.
+        if (terminals.some((t) => t.title === 'セットアップ' && handles.includes(t.handle))) delete keep[id]
+      } catch (e) {
+        orca.log(`close first tabs of ${id} failed: ${(e as Error).message}`)
+      }
+    }
+    await orca.storage.set(FRESH, keep)
   }
 
   let login: string | undefined
@@ -220,6 +262,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       baseBranch: base,
       open
     })
+    await orca.storage.set(FRESH, { ...(await freshOf()), [workspaceId]: Date.now() })
     // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
     try {
       await run('orca', [
@@ -229,6 +272,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     } catch (e) {
       throw new Error(`ワークスペース ${workspaceId} は作りましたが、エージェントを起動できませんでした: ${(e as Error).message}`)
     }
+    await closeFirstTabs().catch((e) => orca.log(`close first tabs failed: ${(e as Error).message}`))
     return { workspaceId, created: true }
   }
 
@@ -277,6 +321,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function poll(): Promise<void> {
     const { prs } = await fetchPrs()
     if (await demo()) return // sample PRs are not real: never start or remove anything for them
+    await closeFirstTabs()
     if ((await orca.settings.get('autoRemove')) !== false) await removeDone()
     if ((await orca.settings.get('autoStart')) !== true) return
     const skip = new Set([...(await started()), ...failed, ...inFlight])

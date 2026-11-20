@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, doneReason, fillPrompt, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, doneReason, fillPrompt, firstTabsToClose, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -67,4 +67,15 @@ test('a merged PR is done even without my approval', () => {
   assert.equal(doneReason({ state: 'OPEN', reviews: approved }, 'me'), 'approved')
   assert.equal(doneReason({ state: 'OPEN', reviews: [] }, 'me'), null)
   assert.equal(doneReason({ state: 'CLOSED', reviews: [] }, 'me'), null)
+})
+
+test('closes the first shell at once and setup only once quiet', () => {
+  const now = 10 * 60_000
+  const terminals = [
+    { handle: 'a', title: 'Terminal 1', lastOutputAt: now },
+    { handle: 'b', title: 'セットアップ', lastOutputAt: now - 60_000 },
+    { handle: 'c', title: 'Terminal 2', lastOutputAt: 0 }
+  ]
+  assert.deepEqual(firstTabsToClose(terminals, now), ['a'])
+  assert.deepEqual(firstTabsToClose(terminals, now + 60_000), ['a', 'b'])
 })
