@@ -3,7 +3,7 @@ import {
   Spinner, Stack, Text,
   type PanelContext
 } from 'orca'
-import type { PrList, ReviewPr } from './protocol'
+import { ticketOf, type PrList, type ReviewPr } from './protocol'
 
 type PrRow = { pr: ReviewPr; badge?: { text: string; tone: 'warning' | 'success' | 'neutral' }; rank: number }
 
@@ -19,11 +19,37 @@ export function rowsOf(list: PrList): PrRow[] {
   return list.prs.map(rowOf).sort((a, b) => a.rank - b.rank) // stable, so the list's order stays within a rank
 }
 
-/** rowsOf grouped by repository, repositories in the order their first row comes. */
-export function sectionsOf(list: PrList): { repo: string; rows: PrRow[] }[] {
+type Group = { stack: boolean; rows: PrRow[] }
+
+/** Rows split into stacks (PRs linked by `parent`, bottom first) and runs of lone PRs, each where its first row comes. */
+export function groupsOf(rows: PrRow[]): Group[] {
+  const byNumber = new Map(rows.map((r) => [r.pr.number, r]))
+  const chainOf = (row: PrRow): number[] => { // the row's listed ancestors and itself, bottom first
+    const chain = [row.pr.number]
+    for (let p = row.pr.parent; p && byNumber.has(p) && !chain.includes(p); p = byNumber.get(p)!.pr.parent) chain.unshift(p)
+    return chain
+  }
+  const stacks = new Map<number, PrRow[]>() // by bottom PR
+  for (const row of rows) { const [bottom] = chainOf(row); stacks.set(bottom, [...(stacks.get(bottom) ?? []), row]) }
+  const groups: Group[] = []
+  for (const members of stacks.values()) {
+    const stack = members.length > 1
+    const sorted = stack ? [...members].sort((a, b) => chainOf(a).length - chainOf(b).length) : members
+    const last = groups.at(-1)
+    if (!stack && last && !last.stack) last.rows.push(...sorted)
+    else groups.push({ stack, rows: sorted })
+  }
+  return groups
+}
+
+/** "Stacked PR - <ticket ID of the bottom PR>", or its number when its title has none. */
+export const stackNameOf = (rows: PrRow[]) => `Stacked PR - ${ticketOf(rows[0].pr.title) ?? `#${rows[0].pr.number}`}`
+
+/** rowsOf grouped by repository, repositories in the order their first row comes, each split by groupsOf. */
+export function sectionsOf(list: PrList): { repo: string; groups: Group[] }[] {
   const byRepo = new Map<string, PrRow[]>()
   for (const row of rowsOf(list)) byRepo.set(row.pr.repo, [...(byRepo.get(row.pr.repo) ?? []), row])
-  return [...byRepo].map(([repo, rows]) => ({ repo, rows }))
+  return [...byRepo].map(([repo, rows]) => ({ repo, groups: groupsOf(rows) }))
 }
 
 const data = atom<PrList | null>(null)
@@ -98,29 +124,36 @@ export default function Panel() {
         </EmptyState>
       ) : (
         <Stack gap="md">
-          {sectionsOf(fetched!).map(({ repo, rows }) => (
+          {sectionsOf(fetched!).map(({ repo, groups }) => (
             <Stack gap="xs">
               <Text size="xs" muted weight="semibold">{repo}</Text>
-              <List label={`${repo} の PR`}>
-                {rows.map(({ pr, badge }) => (
-                  // A pressable ListItem cannot hold a Link, so opening the workspace is its own button.
-                  <ListItem title={pr.title} icon="branch">
-                    <Row justify="between">
-                      <Row gap="xs">
-                        <Link href={pr.url}>#{pr.number}</Link>
-                        <Text muted size="xs">{pr.author}</Text>
-                        {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
-                      </Row>
-                      <IconButton
-                        icon="agent"
-                        label={`#${pr.number} のワークスペースを開く`}
-                        disabled={busy !== null}
-                        onPress={() => start(pr)}
-                      />
-                    </Row>
-                  </ListItem>
-                ))}
-              </List>
+              {groups.map(({ stack, rows }) => (
+                <Stack gap="xs">
+                  {stack && <Text size="xs" muted>{stackNameOf(rows)}</Text>}
+                  <List label={stack ? `${repo} の ${stackNameOf(rows)}` : `${repo} の PR`}>
+                    {rows.map(({ pr, badge }, i) => (
+                      // A pressable ListItem cannot hold a Link, so opening the workspace is its own button.
+                      <ListItem title={stack ? `${i + 1}. ${pr.title}` : pr.title} icon="branch">
+                        <Row justify="between">
+                          <Row gap="xs">
+                            <Link href={pr.url}>#{pr.number}</Link>
+                            <Text muted size="xs">{pr.author}</Text>
+                            {/* The bottom of a stack can sit on a PR not listed here, e.g. one you approved. */}
+                            {pr.parent && !rows.some((r) => r.pr.number === pr.parent) && <Badge tone="neutral">{`#${pr.parent} の次`}</Badge>}
+                            {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
+                          </Row>
+                          <IconButton
+                            icon="agent"
+                            label={`#${pr.number} のワークスペースを開く`}
+                            disabled={busy !== null}
+                            onPress={() => start(pr)}
+                          />
+                        </Row>
+                      </ListItem>
+                    ))}
+                  </List>
+                </Stack>
+              ))}
             </Stack>
           ))}
         </Stack>

@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, doneReason, fillPrompt, firstTabsToClose, mergePrs, pickNew, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, doneReason, fillPrompt, firstTabsToClose, mergePrs, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -42,7 +42,7 @@ test('maps tracked PRs to their workspace agent status, skipping gone ones', () 
 test('demo mode lists the sample PRs and starts nothing', async () => {
   const w = await mountWorker(worker, { host: mockHost({ settings: { demo: true, autoStart: true } }) })
   const list = await w.request('prs.list', { refresh: true })
-  assert.deepEqual(list.prs.map((pr) => pr.number), [101, 102, 103, 104])
+  assert.deepEqual(list.prs.map((pr) => pr.number), [101, 102, 103, 104, 106, 105])
   assert.deepEqual(list.agents?.['acme/web#101'], { state: 'working', unread: false })
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
@@ -78,4 +78,15 @@ test('closes the first shell at once and setup only once quiet', () => {
   ]
   assert.deepEqual(firstTabsToClose(terminals, now), ['a'])
   assert.deepEqual(firstTabsToClose(terminals, now + 60_000), ['a', 'b'])
+})
+
+test('a PR sits on the open non-Draft PR whose head is its base', () => {
+  const node = (parents: { number: number; isDraft: boolean }[] | null) => ({
+    number: 2, title: 'T', url: 'u', updatedAt: 'd', author: { login: 'me' }, repository: { nameWithOwner: 'a/b' },
+    baseRef: parents && { associatedPullRequests: { nodes: parents } }
+  })
+  assert.equal(prOf(node([{ number: 1, isDraft: false }])).parent, 1)
+  assert.equal(prOf(node([{ number: 1, isDraft: true }])).parent, undefined) // a feature-branch PR
+  assert.equal(prOf(node(null)).parent, undefined) // base branch deleted
+  assert.deepEqual(prOf(node([])), { repo: 'a/b', number: 2, title: 'T', url: 'u', author: 'me', updatedAt: 'd' })
 })

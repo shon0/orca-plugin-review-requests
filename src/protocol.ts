@@ -1,6 +1,12 @@
 // The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
 export {}
 
+/** The ticket ID a PR title starts with, as in "[SMAL-2618] …" or "SMAL-2806 …"; else null. */
+// shortcut: a title starting with a look-alike such as "UTF-8 …" yields UTF-8; harmless, only a name.
+export function ticketOf(title: string): string | null {
+  return title.match(/^\[?([A-Z][A-Z0-9]+-\d+)\]?(?=\s|$)/)?.[1] ?? null
+}
+
 export type ReviewPr = {
   repo: string // owner/name
   number: number
@@ -10,6 +16,8 @@ export type ReviewPr = {
   updatedAt: string
   /** Listed only because you reviewed it without approving; no review is requested from you now. */
   reviewed?: boolean
+  /** The open, non-Draft PR whose head is this PR's base: a stack, reviewed after that one. */
+  parent?: number
 }
 
 /** Agent status of a workspace, as `workspace.list` reports it. */

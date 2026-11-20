@@ -2,8 +2,8 @@
 import type { PrList, ReviewPr } from './protocol'
 
 export function samplePrList(now: number): PrList {
-  const pr = (number: number, title: string, repo = 'acme/web'): ReviewPr => ({
-    repo, number, title, url: `https://github.com/${repo}/pull/${number}`,
+  const pr = (number: number, title: string, repo = 'acme/web', parent?: number): ReviewPr => ({
+    repo, number, parent, title, url: `https://github.com/${repo}/pull/${number}`,
     author: 'octocat', updatedAt: new Date(now).toISOString()
   })
   return {
@@ -11,7 +11,9 @@ export function samplePrList(now: number): PrList {
       pr(101, 'ログイン画面のバリデーションを直す'),
       pr(102, '注文履歴に絞り込みを足す'),
       pr(103, '決済の API を足す', 'acme/api'),
-      pr(104, 'README を更新する', 'acme/api')
+      pr(104, 'README を更新する', 'acme/api'),
+      pr(106, '決済の API にテストを足す', 'acme/api', 105),
+      pr(105, '決済の API の型を直す', 'acme/api', 103)
     ],
     fetchedAt: now - 3 * 60_000,
     agents: {

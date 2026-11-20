@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
-import type { AgentStatus, PrList, ReviewPr } from './protocol'
+import { ticketOf, type AgentStatus, type PrList, type ReviewPr } from './protocol'
 import { samplePrList } from './sample'
 
 const run = promisify(execFile)
@@ -35,15 +35,26 @@ const SETUP_QUIET_MS = 2 * 60_000 // setup leaves its shell open, so quiet outpu
 const FRESH_MS = 30 * 60_000
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
+const SEARCH = `query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
+  number title url updatedAt author { login } repository { nameWithOwner }
+  baseRef { associatedPullRequests(states: OPEN, first: 5) { nodes { number isDraft } } }
+} } } }`
+
+/** A search result as a ReviewPr; `parent` is the open PR its base branch is the head of, unless that is a Draft. */
+// shortcut: Draft parents are taken for feature-branch PRs (as in selene); a Draft stacked parent goes unseen.
+export function prOf(node: any): ReviewPr {
+  const parent = (node.baseRef?.associatedPullRequests?.nodes ?? []).find((p: any) => !p.isDraft)?.number
+  return {
+    repo: node.repository.nameWithOwner, number: node.number, title: node.title, url: node.url,
+    author: node.author?.login ?? '', updatedAt: node.updatedAt, ...(parent ? { parent } : {})
+  }
+}
+
 async function searchPrs(filter: string): Promise<ReviewPr[]> {
   const { stdout } = await run('gh', [
-    'search', 'prs', filter, '--state=open', '--draft=false', '--limit=100',
-    '--json', 'number,title,url,repository,author,updatedAt'
+    'api', 'graphql', '-f', `query=${SEARCH}`, '-f', `q=is:pr is:open draft:false ${filter}`
   ], { env })
-  return (JSON.parse(stdout) as any[]).map((r) => ({
-    repo: r.repository.nameWithOwner, number: r.number, title: r.title, url: r.url,
-    author: r.author?.login ?? '', updatedAt: r.updatedAt
-  }))
+  return (JSON.parse(stdout).data.search.nodes as any[]).filter((n) => n.number).map(prOf)
 }
 
 /** Requested PRs, then reviewed ones not already requested marked `reviewed`, newest first. */
@@ -55,7 +66,7 @@ export function mergePrs(requested: ReviewPr[], reviewed: ReviewPr[]): ReviewPr[
 
 /** Open PRs requesting your review, and those you reviewed whose latest verdict of yours is not an approval. */
 async function listPrs(login: string): Promise<ReviewPr[]> {
-  const [requested, reviewed] = await Promise.all([searchPrs('--review-requested=@me'), searchPrs('--reviewed-by=@me')])
+  const [requested, reviewed] = await Promise.all([searchPrs('review-requested:@me'), searchPrs('reviewed-by:@me')])
   const keys = new Set(requested.map(keyOf))
   const approved = await Promise.all(reviewed.map(async (pr) => {
     if (keys.has(keyOf(pr))) return false
@@ -66,10 +77,8 @@ async function listPrs(login: string): Promise<ReviewPr[]> {
 }
 
 /** review-<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else review-<number>. */
-// shortcut: a title starting with a look-alike such as "UTF-8 …" names it review-UTF-8; harmless, only the name.
 export function workspaceNameOf(pr: ReviewPr): string {
-  const ticket = pr.title.match(/^\[?([A-Z][A-Z0-9]+-\d+)\]?(?=\s|$)/)?.[1]
-  return `review-${ticket ?? pr.number}`
+  return `review-${ticketOf(pr.title) ?? pr.number}`
 }
 
 /** PRs to auto-start: not started before and not skipped, newest first, at most `max`. */

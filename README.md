@@ -2,9 +2,11 @@
 
 Orca の右サイドバーに、自分にレビュー依頼されている open な PR と、自分がレビューしたがまだ Approve していない open な PR を一覧するパネルを出す（Draft を除く）。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
 
+スタックになった PR（base のブランチが、Draft ではない別の open な PR の head になっているもの）は、リポジトリの中に「Stacked PR - <チケット ID>」の小見出しを立て（チケット ID は一番下の PR のタイトルから取り、なければ「#<番号>」）、下の PR から順に番号を付けて並べる。スタックの一番下の PR が一覧にない PR の上に乗っているときは、「#<番号> の次」のバッジを付ける。Draft の PR は feature ブランチの PR とみなし、その上の PR はスタックにしない。
+
 ## 前提
 
-- `gh` にログインしている（`gh search prs --review-requested=@me` と `--reviewed-by=@me` で取る）
+- `gh` にログインしている（`gh api graphql` の検索で `review-requested:@me` と `reviewed-by:@me` の PR を取る）
 - PR のリポジトリが Orca にプロジェクトとして登録されている（このマシンのもの）
 
 ## 設定（Orca の Settings → Plugins → Review Requests）
