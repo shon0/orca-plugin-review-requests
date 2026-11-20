@@ -143,8 +143,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     const body = `${key} がマージされましたが、worktree（${path}）を自動で消せませんでした。未 commit の変更があるかもしれません。`
       + `このことをユーザーにチャットで伝えてください。worktree を消すかどうかはユーザーが決めます。\n\n消せなかった理由: ${error.slice(0, 500)}`
     for (const id of ids) {
+      // The worker has no terminal or session to send from, and a chat cannot be named as --from; send as the chat itself.
       await run('orca', ['orchestration', 'send', '--to', `orca_session_id:${id}`, '--type', 'status',
-        '--subject', `${key} がマージされました（worktree は残っています）`, '--body', body, '--json'], { env })
+        '--subject', `${key} がマージされました（worktree は残っています）`, '--body', body, '--json'],
+      { env: { ...env, ORCA_AGENT_SESSION_ID: id } })
     }
   }
 
@@ -212,7 +214,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         orca.log(`remove ${key} failed: ${(e as Error).message}`)
         if (reason === 'merged' && !(await mergeTold()).includes(key)) {
           try {
-            await tellMergedKept(key, workspace.path, (e as Error).message)
+            await tellMergedKept(key, workspace.path, `${(e as Error).message}\n${(e as { stdout?: string }).stdout ?? ''}`.trim())
             await orca.storage.set(MERGE_TOLD, [...(await mergeTold()), key])
           } catch (e2) {
             orca.log(`tell ${key} merged failed: ${(e2 as Error).message}`)
