@@ -192,6 +192,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   let login: string | undefined
   const me = async () => (login ??= (await run('gh', ['api', 'user', '-q', '.login'], { env })).stdout.trim())
 
+  /** Forgets a review worktree that is gone, so neither the poll nor the panel looks for it again. */
+  async function forget(key: string): Promise<void> {
+    const { [key]: _, ...rest } = await tracked()
+    await orca.storage.set(TRACKED, rest)
+    await orca.storage.set(MERGE_TOLD, (await mergeTold()).filter((k) => k !== key))
+  }
+
   /** Removes the review worktrees of PRs merged or approved by you. Never forces: Git keeps a dirty worktree. */
   async function removeDone(): Promise<void> {
     const entries = Object.entries(await tracked())
@@ -200,12 +207,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
     for (const [key, workspaceId] of entries) {
       const workspace = workspaces.find((w) => w.id === workspaceId)
-      const forget = async () => {
-        const { [key]: _, ...rest } = await tracked()
-        await orca.storage.set(TRACKED, rest)
-        await orca.storage.set(MERGE_TOLD, (await mergeTold()).filter((k) => k !== key))
-      }
-      if (!workspace) { await forget(); continue } // removed by hand
+      if (!workspace) { await forget(key); continue } // removed by hand
       // Do not pull the worktree from under an agent that is still busy in it.
       if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') continue
       const [repo, number] = key.split('#')
@@ -215,7 +217,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         reason = doneReason(JSON.parse(stdout), login)
         if (!reason) continue
         await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
-        await forget()
+        await forget(key)
         const title = reason === 'merged' ? 'マージされた PR の worktree を消しました' : 'Approve した PR の worktree を消しました'
         await orca.host.call('notifications.show', { title, body: `${key} ${workspace.name}` })
       } catch (e) {
@@ -372,6 +374,32 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.events.on('workspace.changed', postAgentStates)
   orca.panels.handle('prs.list', async ({ refresh }) => (!refresh && latest) || fetchPrs())
   orca.panels.handle('prs.start', async (pr) => ({ workspaceId: (await startOnce(pr, true)).workspaceId }))
+  orca.panels.handle('prs.browse', async (pr) => {
+    const { workspaceId } = await startOnce(pr, true)
+    await run('orca', ['tab', 'create', '--worktree', workspaceId, '--url', pr.url, '--json'], { env })
+    return { workspaceId }
+  })
+  // By hand, with the same care as removeDone: no --force, and not under a busy agent.
+  orca.panels.handle('prs.remove', async (pr) => {
+    const key = keyOf(pr)
+    if (inFlight.has(key)) throw new Error(`${key} のセッションを作成中です`)
+    const workspaceId = (await tracked())[key]
+    const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+    const workspace = workspaces.find((w) => w.id === workspaceId)
+    if (!workspace) throw new Error('このプラグインが作ったワークツリーはありません')
+    if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') {
+      throw new Error('エージェントが作業中なので消しません')
+    }
+    try {
+      await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
+    } catch (e) {
+      // orca prints why (e.g. uncommitted changes) as JSON on stdout.
+      throw new Error(`${(e as { stdout?: string }).stdout?.trim() || (e as Error).message}`)
+    }
+    await forget(key)
+    await postAgentStates()
+    return { workspaceId: workspace.id }
+  })
   void loop()
 }
 

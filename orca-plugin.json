@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "review-requests",
-  "name": "Review Requests",
+  "name": "GitHub Review Requests",
   "version": "0.1.0",
   "description": "自分にレビュー依頼されている PR と、レビューしたがまだ Approve していない PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
   "engines": {
@@ -14,10 +14,9 @@
     "panels": [
       {
         "id": "review-requests",
-        "title": "Review Requests",
+        "title": "GitHub Review Requests",
         "icon": "bell",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "panel/index.html"
       }
     ],
     "settings": [

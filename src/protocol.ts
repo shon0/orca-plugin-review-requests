@@ -34,6 +34,10 @@ declare module 'orca' {
     'prs.list': { input: { refresh?: boolean }; output: PrList }
     /** Creates a worktree at the PR head, starts the agent as a chat with the prompt and opens it. */
     'prs.start': { input: ReviewPr; output: { workspaceId: string } }
+    /** Like prs.start, then opens the PR in a browser tab of that worktree. */
+    'prs.browse': { input: ReviewPr; output: { workspaceId: string } }
+    /** Removes the PR's review worktree this plugin made; never forced, and not while its agent works. */
+    'prs.remove': { input: ReviewPr; output: { workspaceId: string } }
   }
   interface PluginPanelEvents {
     /** Posted to open panels after every fetch and agent status change. */

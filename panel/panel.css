@@ -1,0 +1,313 @@
+/* Colours come from Orca's theme variables, so the panel follows the active theme and light/dark.
+   The look follows the Simple Todo plugin: lifted cards with a coloured edge for the agent's state. */
+
+:root {
+  --pad: 14px;
+  --dim: var(--orca-muted-foreground);
+  --subtle: color-mix(in srgb, var(--orca-foreground) 6%, transparent);
+  --subtle-strong: color-mix(in srgb, var(--orca-foreground) 10%, transparent);
+  --surface: color-mix(in srgb, var(--orca-foreground) 5%, var(--orca-background));
+  --surface-strong: color-mix(in srgb, var(--orca-foreground) 9%, var(--orca-background));
+  --edge: color-mix(in srgb, var(--orca-foreground) 14%, var(--orca-background));
+  --edge-strong: color-mix(in srgb, var(--orca-foreground) 26%, var(--orca-background));
+  --warning: #f59e0b;
+  --success: #22c55e;
+  --info: #3b82f6;
+  --neutral: var(--orca-muted-foreground);
+  --danger: #e5484d;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--orca-foreground) 22%, transparent) transparent;
+}
+
+html.dark { color-scheme: dark; }
+html.light { color-scheme: light; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--orca-foreground);
+  background: var(--orca-background);
+  -webkit-font-smoothing: antialiased;
+  overflow-y: auto;
+}
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
+
+.icon { width: 14px; height: 14px; flex: none; }
+.icon.big { width: 28px; height: 28px; color: var(--success); }
+.grow { flex: 1 1 0; min-width: 0; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subtitle { font-size: 12px; color: var(--dim); }
+
+.tone-warning { --tone: var(--warning); }
+.tone-info { --tone: var(--info); }
+.tone-neutral { --tone: var(--neutral); }
+.subtitle .tone-warning, .subtitle .tone-info { color: var(--tone); }
+
+/* --- header --- */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 9px var(--pad);
+  border-bottom: 1px solid var(--orca-border);
+  background: var(--orca-background);
+}
+
+.title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; }
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: var(--dim);
+}
+.icon-button:hover:not(:disabled) { background: var(--subtle-strong); color: var(--orca-foreground); }
+.icon-button:disabled { cursor: default; opacity: 0.35; }
+
+/* --- repositories, stacks and cards --- */
+
+main { padding: 4px 10px 14px; }
+
+.repo { margin-top: 10px; }
+
+.repo-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--subtle-strong);
+  font-size: 11px;
+  text-align: center;
+}
+
+.cards { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 8px 10px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+  transition: background 0.12s, border-color 0.12s;
+}
+
+/* The edge says what the agent is doing: amber waits on you, blue has news, grey is at work. */
+.card::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--tone, var(--subtle-strong));
+}
+
+.card.active { z-index: 2; } /* its menu over the cards below */
+.card:hover, .card.active { border-color: var(--edge-strong); background: var(--surface-strong); }
+.card:has(.card-open:focus-visible) { outline: 2px solid var(--orca-ring); outline-offset: 1px; }
+.card.busy { border-color: var(--orca-ring); }
+
+.card-open {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.card-open:focus-visible { outline: none; }
+.card-open:disabled { cursor: progress; }
+
+/* The title's button covers the whole card, so a click anywhere on it opens the worktree. */
+.card-open::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
+
+/* The link and the menu sit above that cover. */
+.above { position: relative; z-index: 1; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.meta-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.meta .icon { width: 12px; height: 12px; }
+
+.link { color: inherit; text-decoration: none; }
+.link:hover { color: var(--orca-foreground); text-decoration: underline; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--subtle-strong);
+  line-height: 18px;
+}
+
+.pill.state {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+  font-weight: 500;
+}
+
+/* Quiet until the card is pointed at, like the row controls of Orca's own lists. */
+.anchor { display: flex; align-items: center; gap: 4px; margin-top: -3px; }
+.open { opacity: 0.55; }
+.card:hover .open, .card.active .open, .open:focus-visible { opacity: 1; }
+
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--orca-popover, var(--orca-background));
+  color: var(--orca-popover-foreground, var(--orca-foreground));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  cursor: default;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  text-align: left;
+  white-space: nowrap;
+}
+.menu-item:hover:not(:disabled) { background: var(--subtle-strong); }
+.menu-item:disabled { opacity: 0.4; cursor: default; }
+.menu-item .icon { color: var(--dim); }
+.menu-item.danger, .menu-item.danger .icon { color: var(--danger); }
+.menu-rule { height: 1px; margin: 4px 2px; background: var(--edge); }
+
+/* A stack: its cards in review order, numbered and joined by a line. */
+.stack {
+  margin: 0 0 8px;
+  padding: 8px 8px 0;
+  border: 1px dashed var(--edge);
+  border-radius: 12px;
+}
+
+.stack-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.stack .card { margin-left: 20px; }
+
+.step {
+  position: absolute;
+  left: -22px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--subtle-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+/* Joins this step to the next one, however tall the card: 8px gap + the next step's 10px top. */
+.stack .card:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 30px;
+  bottom: -18px;
+  left: -13px;
+  width: 1px;
+  background: var(--edge-strong);
+}
+
+/* --- states --- */
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--subtle-strong);
+  border-top-color: var(--orca-foreground);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.callout {
+  display: flex;
+  gap: 8px;
+  margin: 10px 10px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.callout > .icon { margin-top: 2px; color: var(--danger); }
+.callout-title { font-weight: 600; }
+.callout-detail { margin-top: 2px; color: var(--dim); overflow-wrap: anywhere; }
+
+.button {
+  margin-top: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 6px;
+}
+.button:hover { background: var(--subtle-strong); }
+
+.empty { display: grid; justify-items: center; gap: 4px; padding: 40px 16px; text-align: center; }
+.empty-title { margin-top: 6px; font-weight: 600; }
+
+.skeleton { display: grid; gap: 8px; padding-top: 10px; }
+.skeleton div {
+  height: 58px;
+  border-radius: 10px;
+  background: var(--surface);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse { 50% { opacity: 0.5; } }

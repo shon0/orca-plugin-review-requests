@@ -1,15 +1,31 @@
-# Review Requests（Orca プラグイン）
+# GitHub Review Requests（Orca プラグイン）
 
 Orca の右サイドバーに、自分にレビュー依頼されている open な PR と、自分がレビューしたがまだ Approve していない open な PR を一覧するパネルを出す（Draft を除く）。PR を押すと、その PR の head から worktree を作り、エージェントを起動して、そのワークスペースに移る。
 
 スタックになった PR（base のブランチが、Draft ではない別の open な PR の head になっているもの）は、リポジトリの中に「Stacked PR - <チケット ID>」の小見出しを立て（チケット ID は一番下の PR のタイトルから取り、なければ「#<番号>」）、下の PR から順に番号を付けて並べる。スタックの一番下の PR が一覧にない PR の上に乗っているときは、「#<番号> の次」のバッジを付ける。Draft の PR は feature ブランチの PR とみなし、その上の PR はスタックにしない。
+
+## パネル
+
+PR のカードには作者、最後に更新した時刻、エージェントの状態を出す。カードの左端の色とバッジで、エージェントの状態がわかる。
+
+- 橙の `blocked`: エージェントが許可を待っている
+- 青の `unread`: エージェントが終わり、まだ見ていない結果がある
+- 灰色の `running`: エージェントが作業中
+
+自分がレビューしたがまだ Approve していない PR には、「レビュー済み」のバッジを付ける。
+
+カードを押すと、その PR の worktree を開く。worktree がなければ、作ってから開く。`#<番号>` を押すと、PR をブラウザで開く。カードの右上の「⋯」のメニューでは次のことができる。
+
+- ブラウザで開く: PR をいつものブラウザで開く
+- ワークツリー内のブラウザで開く: PR の worktree を開き、その中の Orca のブラウザのタブで PR を開く。worktree がなければ先に作る
+- ワークツリーを消す: このプラグインが作った worktree を消す。誤って押さないように、もう一度押したときに消す。自動で消すときと同じく、`--force` は付けない。未 commit の変更がある worktree と、エージェントが作業中の worktree は消えない
 
 ## 前提
 
 - `gh` にログインしている（`gh api graphql` の検索で `review-requested:@me` と `reviewed-by:@me` の PR を取る）
 - PR のリポジトリが Orca にプロジェクトとして登録されている（このマシンのもの）
 
-## 設定（Orca の Settings → Plugins → Review Requests）
+## 設定（Orca の Settings → Plugins → GitHub Review Requests）
 
 - 新しいレビュー依頼で自動起動する: オンにすると、まだセッションを作っていない PR について、worktree とエージェントを自動で起動する。対象はレビュー依頼されている PR だけで、レビュー済みで一覧に残っている PR は起動しない。画面は切り替えず、通知で知らせる。1 回に 5 件まで。既定はオフ
 - マージされた PR と Approve した PR の worktree を自動で消す: このプラグインが作った（または開いた）review の worktree を、PR がマージされたときか、自分の最新のレビューが Approve になったときに `orca worktree rm` で消す。`--force` は付けないので、未 commit の変更がある worktree は消えない。エージェントが作業中の worktree も飛ばす。ブランチは残る。既定はオン。マージされた PR の worktree を消せなかったときは、その worktree のセッションにメッセージを送り、エージェントがチャットで知らせる。知らせるのは PR ごとに 1 回
@@ -37,13 +53,16 @@ orca plugin test . --json
 orca plugin validate . --json
 ```
 
-Orca の画面で確かめるときは、設定の「見本のデータを表示する」をオンにする。画面を使わずに確かめるときは、次のシナリオを使う。
+パネルは Orca の components ではなく、自前の HTML（`panel/index.html` と `panel/panel.css`）で描く。色は Orca のテーマの変数から取るので、テーマとライト・ダークの切り替えに合わせて変わる。コードは 3 つに分けてある。
 
-`src/panel.check.ts` に、本物の PR がなくてもパネルを確かめられる見本のデータ（シナリオ）がある。シナリオは `list`（AI 実行中と許可待ちの PR を含む一覧）、`empty`（0 件）、`error`（読み込みの失敗）の 3 つで、本物のパネル、ストレージ、ワーカーには触れない。
+- `src/ui/view.ts`: 状態から HTML の文字列を作る
+- `src/ui/state.ts`: クリックで状態がどう変わり、どの処理を呼ぶかを決める
+- `src/ui/main.ts`: DOM と Orca につなぐ
+
+`view.ts` と `state.ts` は純粋な関数なので、ブラウザなしでテストできる（`src/ui/*.test.ts`）。
+
+Orca の画面で確かめるときは、設定の「見本のデータを表示する」をオンにする。見本にはエージェントの状態ごとの PR、スタック、レビュー済みの PR が入っている。パネルの PNG は次のコマンドで撮れる。HTML のパネルでは、`--scenario` と `--act` は使えない。
 
 ```sh
-orca plugin check . --json                  # すべてのシナリオを描いて、問題がないかを見る
-orca plugin shot . --scenario list --json   # 1 つのシナリオを PNG にする（.orca/shots/ に保存）
+orca plugin shot local.review-requests --panel review-requests --out /tmp/panel.png --json
 ```
-
-`shot --scenario` は Orca のウィンドウの中で描くので、Orca のウィンドウを隠すか最小化してから実行する。

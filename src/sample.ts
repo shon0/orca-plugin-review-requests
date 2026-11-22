@@ -2,16 +2,16 @@
 import type { PrList, ReviewPr } from './protocol'
 
 export function samplePrList(now: number): PrList {
-  const pr = (number: number, title: string, repo = 'acme/web', parent?: number): ReviewPr => ({
+  const pr = (number: number, title: string, repo = 'acme/web', parent?: number, hoursAgo = 0): ReviewPr => ({
     repo, number, parent, title, url: `https://github.com/${repo}/pull/${number}`,
-    author: 'octocat', updatedAt: new Date(now).toISOString()
+    author: 'octocat', updatedAt: new Date(now - hoursAgo * 3_600_000).toISOString()
   })
   return {
     prs: [
       pr(101, 'ログイン画面のバリデーションを直す'),
-      pr(102, '注文履歴に絞り込みを足す'),
+      pr(102, '注文履歴に絞り込みを足す', 'acme/web', undefined, 3),
       pr(103, '決済の API を足す', 'acme/api'),
-      pr(104, 'README を更新する', 'acme/api'),
+      { ...pr(104, 'README を更新する', 'acme/api', undefined, 26), reviewed: true },
       pr(106, '決済の API にテストを足す', 'acme/api', 105),
       pr(105, '決済の API の型を直す', 'acme/api', 103)
     ],
