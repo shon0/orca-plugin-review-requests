@@ -265,7 +265,6 @@ export default function activate(orca: OrcaWorkerApi): void {
     await run('git', ['-C', project.path, 'fetch', 'origin', `+refs/pull/${pr.number}/head:refs/remotes/${base}`], { env })
 
     const settings = await orca.settings.get()
-    const agent = typeof settings.agent === 'string' ? settings.agent : 'claude'
     const template = typeof settings.prompt === 'string' ? settings.prompt : ''
     const prompt = fillPrompt(template, pr, base).trim()
     const { workspaceId } = await orca.host.call('workspace.create', {
@@ -279,7 +278,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
     try {
       await run('orca', [
-        'agent', 'launch', '--agent', agent, '--worktree', workspaceId, '--surface', 'chat',
+        'agent', 'launch', '--agent', 'claude', '--worktree', workspaceId, '--surface', 'chat',
         ...(prompt ? ['--prompt', prompt] : []), ...(open ? ['--focus'] : []), '--json'
       ], { env })
     } catch (e) {

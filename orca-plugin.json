@@ -43,21 +43,6 @@
         "default": true
       },
       {
-        "key": "agent",
-        "title": "エージェント",
-        "description": "新しいセッションで起動するエージェント",
-        "type": "string",
-        "default": "claude",
-        "enum": [
-          "claude",
-          "codex"
-        ],
-        "enumLabels": [
-          "Claude Code",
-          "Codex"
-        ]
-      },
-      {
         "key": "prompt",
         "title": "最初のプロンプト",
         "description": "{url} {number} {title} {repo} {author} {branch} を PR の値に置き換える。空ならプロンプトを送らない",
