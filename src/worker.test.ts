@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, doneReason, fillPrompt, firstTabsToClose, mergePrs, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, commentsOf, doneReason, fillPrompt, firstTabsToClose, mergePrs, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -32,11 +32,18 @@ test('approved means my latest verdict is APPROVED', () => {
 test('maps tracked PRs to their workspace agent status, skipping gone ones', () => {
   const ids = { 'a/b#1': 'w1', 'a/b#2': 'w2', 'a/b#3': 'gone' }
   const workspaces = [
-    { id: 'w1', status: { state: 'done' as const, unread: true, terminalCount: 1 } },
-    { id: 'w2' },
-    { id: 'other', status: { state: 'working' as const, unread: false } }
+    { id: 'w1', path: '/p1', status: { state: 'done' as const, unread: true, terminalCount: 1 } },
+    { id: 'w2', path: '/p2' },
+    { id: 'other', path: '/p3', status: { state: 'working' as const, unread: false } }
   ]
   assert.deepEqual(agentStatesOf(ids, workspaces), { 'a/b#1': { state: 'done', unread: true } })
+})
+
+test('maps tracked PRs to the comment on their worktree by path, skipping empty and gone ones', () => {
+  const ids = { 'a/b#1': 'w1', 'a/b#2': 'w2', 'a/b#3': 'gone' }
+  const workspaces = [{ id: 'w1', path: '/p1' }, { id: 'w2', path: '/p2' }]
+  const worktrees = [{ path: '/p1', comment: ' 不具合 2・要件 1・テスト 0\n' }, { path: '/p2', comment: '' }, { path: '/p3', comment: 'other' }]
+  assert.deepEqual(commentsOf(ids, workspaces, worktrees), { 'a/b#1': '不具合 2・要件 1・テスト 0' })
 })
 
 test('demo mode lists the sample PRs and starts nothing', async () => {
@@ -44,6 +51,7 @@ test('demo mode lists the sample PRs and starts nothing', async () => {
   const list = await w.request('prs.list', { refresh: true })
   assert.deepEqual(list.prs.map((pr) => pr.number), [101, 102, 103, 104, 106, 105])
   assert.deepEqual(list.agents?.['acme/web#101'], { state: 'working', unread: false })
+  assert.deepEqual(JSON.parse(JSON.stringify(list)), list) // Orca refuses an answer that is not plain JSON, as undefined
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
 })

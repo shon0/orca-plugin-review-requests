@@ -3,7 +3,7 @@ import type { PrList, ReviewPr } from './protocol'
 
 export function samplePrList(now: number): PrList {
   const pr = (number: number, title: string, repo = 'acme/web', parent?: number, hoursAgo = 0): ReviewPr => ({
-    repo, number, parent, title, url: `https://github.com/${repo}/pull/${number}`,
+    repo, number, ...(parent && { parent }), title, url: `https://github.com/${repo}/pull/${number}`,
     author: 'octocat', updatedAt: new Date(now - hoursAgo * 3_600_000).toISOString()
   })
   return {
@@ -21,6 +21,10 @@ export function samplePrList(now: number): PrList {
       'acme/web#102': { state: 'permission', unread: true },
       'acme/api#103': { state: 'done', unread: true },
       'acme/api#104': { state: 'done', unread: false }
+    },
+    comments: {
+      'acme/api#103': '不具合 2・要件 1・テスト 0',
+      'acme/api#104': '不具合 0・要件 0・テスト 0'
     }
   }
 }

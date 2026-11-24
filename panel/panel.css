@@ -164,6 +164,10 @@ main { padding: 4px 10px 14px; }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .meta .icon { width: 12px; height: 12px; }
 
+/* The agent's comment on its review, one line. */
+.comment { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; }
+.comment .icon { width: 12px; height: 12px; flex: none; color: var(--dim); }
+
 .link { color: inherit; text-decoration: none; }
 .link:hover { color: var(--orca-foreground); text-decoration: underline; }
 

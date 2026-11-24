@@ -111,7 +111,7 @@ export function firstTabsToClose(terminals: Terminal[], now: number): string[] {
     (t.title === 'セットアップ' && now - (t.lastOutputAt ?? now) >= SETUP_QUIET_MS)).map((t) => t.handle)
 }
 
-type Workspace = { id: string; status?: AgentStatus }
+type Workspace = { id: string; path: string; status?: AgentStatus }
 
 /** repo#number -> agent status of its tracked workspace; workspaces gone or without status are left out. */
 export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace[]): Record<string, AgentStatus> {
@@ -119,6 +119,16 @@ export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace
   return Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => {
     const status = byId.get(id)
     return status ? [[key, status]] : []
+  }))
+}
+
+/** repo#number -> the non-empty comment on its tracked workspace, matched to `orca worktree list` rows by path. */
+export function commentsOf(ids: Record<string, string>, workspaces: Workspace[], worktrees: { path: string; comment?: string }[]): Record<string, string> {
+  const pathOf = new Map(workspaces.map((w) => [w.id, w.path]))
+  const byPath = new Map(worktrees.map((w) => [w.path, w.comment?.trim()]))
+  return Object.fromEntries(Object.entries(ids).flatMap(([key, id]) => {
+    const comment = byPath.get(pathOf.get(id) ?? '')
+    return comment ? [[key, comment]] : []
   }))
 }
 
@@ -306,11 +316,14 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   let latest: PrList | undefined // the last fetch, so opening a panel needs no gh call
 
-  async function agentStates(): Promise<Record<string, AgentStatus>> {
+  /** Agent status and comment of each tracked review worktree; workspace.list has no comment, so the CLI gives it. */
+  async function agentStates(): Promise<Pick<PrList, 'agents' | 'comments'>> {
     const ids = await tracked()
     if (Object.keys(ids).length === 0) return {}
     const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
-    return agentStatesOf(ids, workspaces)
+    const worktrees = await run('orca', ['worktree', 'list', '--json'], { env })
+      .then(({ stdout }) => JSON.parse(stdout).result?.worktrees ?? [], (e) => { orca.log(`worktree list failed: ${(e as Error).message}`); return [] })
+    return { agents: agentStatesOf(ids, workspaces), comments: commentsOf(ids, workspaces, worktrees) }
   }
 
   const demo = async () => (await orca.settings.get('demo')) === true
@@ -320,7 +333,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       latest = samplePrList(Date.now())
     } else {
       const prs = await listPrs(await me())
-      latest = { prs, fetchedAt: Date.now(), agents: await agentStates().catch(() => ({})) }
+      latest = { prs, fetchedAt: Date.now(), ...(await agentStates().catch(() => ({}))) }
     }
     const { prs } = latest
     orca.panels.post('prs.changed', latest)
@@ -366,7 +379,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   // An agent finishing marks its workspace unread; opening the workspace (workspace.changed) reads it.
   async function postAgentStates(): Promise<void> {
     if (!latest || await demo()) return
-    latest = { ...latest, agents: await agentStates() }
+    latest = { ...latest, agents: {}, comments: {}, ...(await agentStates()) }
     orca.panels.post('prs.changed', latest)
   }
   orca.events.on('agent.status.changed', postAgentStates)
