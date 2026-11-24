@@ -3,7 +3,7 @@
   "id": "review-requests",
   "name": "GitHub Review Requests",
   "version": "0.1.0",
-  "description": "自分にレビュー依頼されている PR と、レビューしたがまだ Approve していない PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
+  "description": "自分にレビュー依頼されている PR と、自分がレビューした PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -37,8 +37,8 @@
       },
       {
         "key": "autoRemove",
-        "title": "マージされた PR と Approve した PR の worktree を自動で消す",
-        "description": "このプラグインが作った review の worktree を、PR がマージされたときか、自分の最新のレビューが Approve になったときに消す。未 commit の変更がある worktree と、エージェントが作業中の worktree は消さない",
+        "title": "マージされた PR の worktree を自動で消す",
+        "description": "このプラグインが作った review の worktree を、PR がマージされたときに消す。Approve しただけでは消さない。未 commit の変更がある worktree と、エージェントが作業中の worktree は消さない",
         "type": "boolean",
         "default": true
       },
@@ -71,7 +71,7 @@
         "id": "review-requests",
         "text": "レビュー依頼",
         "icon": "bell",
-        "tooltip": "レビュー依頼されている PR と、レビューしたがまだ Approve していない PR（open で Draft を除く）の数"
+        "tooltip": "レビュー依頼されている PR と、自分がレビューした PR（open で Draft を除く）の数"
       }
     ]
   },

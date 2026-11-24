@@ -7,11 +7,12 @@ const NOW = 1_800_000_000_000
 
 test('renders cards with state, age, reviewed and stack steps', () => {
   const html = view({ list: samplePrList(NOW), error: null, starting: null }, NOW)
-  assert.match(html, /6 open · <span class="tone-warning">1 blocked<\/span> · <span class="tone-info">1 unread<\/span> · Updated 3m ago/)
+  assert.match(html, /7 open · <span class="tone-warning">1 blocked<\/span> · <span class="tone-info">1 unread<\/span> · Updated 3m ago/)
   assert.match(html, /data-act="start" data-key="acme\/web#101" title="ワークスペースを開く">ログイン画面/)
   assert.match(html, /3h ago/)
   assert.match(html, /1d ago<\/span>\s*<span class="pill">.*レビュー済み/) // #104 only
   assert.equal(html.match(/レビュー済み/g)?.length, 1)
+  assert.match(html, /5h ago<\/span>\s*<span class="pill state tone-success">.*Approve 済み/) // #107 only, not also レビュー済み
   assert.match(html, /Stacked PR - #103/)
   assert.match(html, /<span class="step">3<\/span>/)
   assert.equal(html.includes('#103 の次'), false) // the parent is listed in the same stack

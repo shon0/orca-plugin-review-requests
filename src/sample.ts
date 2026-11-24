@@ -12,6 +12,7 @@ export function samplePrList(now: number): PrList {
       pr(102, '注文履歴に絞り込みを足す', 'acme/web', undefined, 3),
       pr(103, '決済の API を足す', 'acme/api'),
       { ...pr(104, 'README を更新する', 'acme/api', undefined, 26), reviewed: true },
+      { ...pr(107, 'ヘッダーの余白を直す', 'acme/web', undefined, 5), reviewed: true, approved: true },
       pr(106, '決済の API にテストを足す', 'acme/api', 105),
       pr(105, '決済の API の型を直す', 'acme/api', 103)
     ],

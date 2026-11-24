@@ -48,6 +48,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tone-warning { --tone: var(--warning); }
 .tone-info { --tone: var(--info); }
 .tone-neutral { --tone: var(--neutral); }
+.tone-success { --tone: var(--success); }
 .subtitle .tone-warning, .subtitle .tone-info { color: var(--tone); }
 
 /* --- header --- */

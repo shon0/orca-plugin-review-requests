@@ -27,7 +27,7 @@ export function repoOf(url: string): string | null {
 }
 
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
-const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once merged or you approve
+const TRACKED = 'tracked' // repo#number -> workspace id of review worktrees, removed once merged
 const MERGE_TOLD = 'mergeTold' // repo#number of merged PRs whose sessions were told the worktree stayed
 const FRESH = 'fresh' // workspace id -> creation time of review worktrees whose first tabs are still to close
 const MAX_AUTO_STARTS = 5
@@ -64,7 +64,7 @@ export function mergePrs(requested: ReviewPr[], reviewed: ReviewPr[]): ReviewPr[
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
-/** Open PRs requesting your review, and those you reviewed whose latest verdict of yours is not an approval. */
+/** Open PRs requesting your review, and those you reviewed, marked `approved` when your latest verdict approves. */
 async function listPrs(login: string): Promise<ReviewPr[]> {
   const [requested, reviewed] = await Promise.all([searchPrs('review-requested:@me'), searchPrs('reviewed-by:@me')])
   const keys = new Set(requested.map(keyOf))
@@ -73,7 +73,7 @@ async function listPrs(login: string): Promise<ReviewPr[]> {
     const { stdout } = await run('gh', ['pr', 'view', String(pr.number), '-R', pr.repo, '--json', 'reviews'], { env })
     return approvedBy(JSON.parse(stdout).reviews ?? [], login)
   }))
-  return mergePrs(requested, reviewed.filter((_, i) => !approved[i]))
+  return mergePrs(requested, reviewed.map((pr, i) => (approved[i] ? { ...pr, approved: true } : pr)))
 }
 
 /** review-<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else review-<number>. */
@@ -94,12 +94,6 @@ export function approvedBy(reviews: Review[], login: string): boolean {
     .filter((r) => r.author?.login === login && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))
     .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''))
   return verdicts.at(-1)?.state === 'APPROVED'
-}
-
-/** Why a tracked PR's worktree is done with: merged, or approved by `login`; null to keep it. */
-export function doneReason(view: { state?: string; reviews?: Review[] }, login: string): 'merged' | 'approved' | null {
-  if (view.state === 'MERGED') return 'merged'
-  return approvedBy(view.reviews ?? [], login) ? 'approved' : null
 }
 
 type Terminal = { handle: string; title?: string; lastOutputAt?: number }
@@ -209,11 +203,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     await orca.storage.set(MERGE_TOLD, (await mergeTold()).filter((k) => k !== key))
   }
 
-  /** Removes the review worktrees of PRs merged or approved by you. Never forces: Git keeps a dirty worktree. */
+  /** Removes the review worktrees of merged PRs; approving keeps them, for a re-review. Never forces: Git keeps a dirty worktree. */
   async function removeDone(): Promise<void> {
     const entries = Object.entries(await tracked())
     if (!entries.length) return
-    const login = await me()
     const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
     for (const [key, workspaceId] of entries) {
       const workspace = workspaces.find((w) => w.id === workspaceId)
@@ -221,19 +214,16 @@ export default function activate(orca: OrcaWorkerApi): void {
       // Do not pull the worktree from under an agent that is still busy in it.
       if (workspace.status?.state === 'working' || workspace.status?.state === 'permission') continue
       const [repo, number] = key.split('#')
-      let reason: ReturnType<typeof doneReason> = null
       try {
-        const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'state,reviews'], { env })
-        reason = doneReason(JSON.parse(stdout), login)
-        if (!reason) continue
+        const { stdout } = await run('gh', ['pr', 'view', number, '-R', repo, '--json', 'state'], { env })
+        if (JSON.parse(stdout).state !== 'MERGED') continue
         await run('orca', ['worktree', 'rm', '--worktree', `path:${workspace.path}`, '--json'], { env })
         await forget(key)
-        const title = reason === 'merged' ? 'マージされた PR の worktree を消しました' : 'Approve した PR の worktree を消しました'
-        await orca.host.call('notifications.show', { title, body: `${key} ${workspace.name}` })
+        await orca.host.call('notifications.show', { title: 'マージされた PR の worktree を消しました', body: `${key} ${workspace.name}` })
       } catch (e) {
-        // A dirty worktree lands here every poll; the next poll tries again. Tell the sessions of a merged PR once.
+        // A dirty worktree lands here every poll; the next poll tries again. Tell its sessions once.
         orca.log(`remove ${key} failed: ${(e as Error).message}`)
-        if (reason === 'merged' && !(await mergeTold()).includes(key)) {
+        if (!(await mergeTold()).includes(key)) {
           try {
             await tellMergedKept(key, workspace.path, `${(e as Error).message}\n${(e as { stdout?: string }).stdout ?? ''}`.trim())
             await orca.storage.set(MERGE_TOLD, [...(await mergeTold()), key])

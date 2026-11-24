@@ -16,6 +16,8 @@ export type ReviewPr = {
   updatedAt: string
   /** Listed only because you reviewed it without approving; no review is requested from you now. */
   reviewed?: boolean
+  /** Your latest verdict on it is an approval; listed until it closes, so it does not seem to vanish. */
+  approved?: boolean
   /** The open, non-Draft PR whose head is this PR's base: a stack, reviewed after that one. */
   parent?: number
 }

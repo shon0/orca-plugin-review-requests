@@ -73,7 +73,8 @@ function card(row: PrRow, s: ViewState, now: number, index: number | null, paren
         <a class="meta-item link above" href="${e(pr.url)}" data-act="link" data-key="${key}">${icon('pr')}#${pr.number}</a>
         <span class="meta-item">${icon('user')}${e(pr.author)}</span>
         <span class="meta-item" title="${e(pr.updatedAt)}">${icon('clock')}${ago(Date.parse(pr.updatedAt), now)}</span>
-        ${pr.reviewed ? `<span class="pill">${icon('check')}レビュー済み</span>` : ''}
+        ${pr.approved ? `<span class="pill state tone-success">${icon('check')}Approve 済み</span>`
+          : pr.reviewed ? `<span class="pill">${icon('check')}レビュー済み</span>` : ''}
         ${pr.parent && !parentListed ? `<span class="pill">${icon('layers')}#${pr.parent} の次</span>` : ''}
         ${badge ? `<span class="pill state tone-${badge.tone}">${e(badge.text)}</span>` : ''}
       </div>
