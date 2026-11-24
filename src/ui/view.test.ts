@@ -15,11 +15,14 @@ test('renders cards with state, age, reviewed and stack steps', () => {
   assert.match(html, /Stacked PR - #103/)
   assert.match(html, /<span class="step">3<\/span>/)
   assert.equal(html.includes('#103 の次'), false) // the parent is listed in the same stack
+  assert.match(html, /class="comment" title="不具合 2・要件 1・テスト 0"/)
+  assert.equal(html.match(/class="comment"/g)?.length, 2) // only the PRs with a comment
 })
 
 test('escapes PR values and disables every card while one starts', () => {
   const list = samplePrList(NOW)
   list.prs[0] = { ...list.prs[0], title: '<img src=x onerror=alert(1)>' }
+  list.comments = { 'acme/web#101': '<img src=y>' }
   const html = view({ list, error: null, starting: 'acme/web#101' }, NOW)
   assert.equal(html.includes('<img'), false)
   assert.equal(html.match(/data-act="start"[^>]* disabled>/g)?.length, list.prs.length)

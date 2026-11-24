@@ -23,6 +23,7 @@ const PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   trash: '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>'
 }
 // GitHub's mark is filled, unlike the stroke icons above.
@@ -61,6 +62,7 @@ function card(row: PrRow, s: ViewState, now: number, index: number | null, paren
   const busy = s.starting === keyOf(pr)
   const key = e(keyOf(pr))
   const open = s.menu === keyOf(pr)
+  const comment = s.list?.comments?.[keyOf(pr)]
   // The title's button stretches over the whole card (.card-open::after), so the card opens the worktree
   // without holding the link and the menu inside a control; they sit above it.
   return `<li class="card tone-${badge?.tone ?? 'none'}${busy ? ' busy' : ''}${open ? ' active' : ''}">
@@ -75,6 +77,7 @@ function card(row: PrRow, s: ViewState, now: number, index: number | null, paren
         ${pr.parent && !parentListed ? `<span class="pill">${icon('layers')}#${pr.parent} の次</span>` : ''}
         ${badge ? `<span class="pill state tone-${badge.tone}">${e(badge.text)}</span>` : ''}
       </div>
+      ${comment ? `<div class="comment" title="${e(comment)}">${icon('message')}<span class="truncate">${e(comment)}</span></div>` : ''}
     </div>
     <div class="anchor above">
       ${busy ? '<span class="spinner" role="status" aria-label="処理中"></span>' : ''}

@@ -25,8 +25,9 @@ export type AgentState = 'working' | 'permission' | 'done' | 'active' | 'inactiv
 /** A workspace's agent status; `unread`: it has news you have not looked at, as Orca's sidebar marks it. */
 export type AgentStatus = { state: AgentState; unread: boolean }
 
-/** A fetched list, when it was fetched (ms since the epoch), and the agent status of each PR's review worktree by repo#number. */
-export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentStatus> }
+/** A fetched list, when it was fetched (ms since the epoch), and by repo#number the agent status of each PR's review worktree
+ * and the comment its agent left on it (`orca worktree set --comment`). */
+export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentStatus>; comments?: Record<string, string> }
 
 declare module 'orca' {
   interface PluginRequests {
