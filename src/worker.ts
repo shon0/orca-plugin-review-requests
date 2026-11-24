@@ -1,5 +1,5 @@
 // Lists PRs awaiting your review with gh, and opens each in a new worktree with an agent.
-// While enabled it also polls, and with autoStart on starts sessions for new PRs by itself.
+// While enabled it also polls, and with autoStart on starts sessions for new PRs it finds on any fetch.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
@@ -330,27 +330,38 @@ export default function activate(orca: OrcaWorkerApi): void {
     await orca.host.call('statusBar.update', {
       id: 'review-requests', text: `レビュー依頼 ${prs.length}`, tone: prs.length ? 'warning' : 'neutral'
     })
+    // Every fetch, not only the poll, so a PR the panel shows is never left for the next poll. Not awaited: starting takes minutes.
+    autoStart(prs).catch((e) => orca.log(`auto-start failed: ${(e as Error).message}`))
     return latest
   }
 
+  let autoStarting = false // a fetch during a run leaves the PRs it finds to the next fetch, so none starts twice
+  async function autoStart(prs: ReviewPr[]): Promise<void> {
+    if (autoStarting || await demo() || (await orca.settings.get('autoStart')) !== true) return
+    autoStarting = true
+    try {
+      const skip = new Set([...(await started()), ...failed, ...inFlight])
+      // Auto-start answers review requests only, not PRs you already reviewed.
+      for (const pr of pickNew(prs.filter((pr) => !pr.reviewed), skip)) {
+        try {
+          const { created } = await startOnce(pr, false)
+          if (created) await orca.host.call('notifications.show', { title: 'レビューのセッションを起動しました', body: `${keyOf(pr)} ${pr.title}` })
+        } catch (e) {
+          failed.add(keyOf(pr))
+          orca.log(`auto-start ${keyOf(pr)} failed: ${(e as Error).message}`)
+          await orca.host.call('notifications.show', { title: `${keyOf(pr)} のセッションを起動できませんでした`, body: (e as Error).message.slice(0, 200) })
+        }
+      }
+    } finally {
+      autoStarting = false
+    }
+  }
+
   async function poll(): Promise<void> {
-    const { prs } = await fetchPrs()
+    await fetchPrs()
     if (await demo()) return // sample PRs are not real: never start or remove anything for them
     await closeFirstTabs()
     if ((await orca.settings.get('autoRemove')) !== false) await removeDone()
-    if ((await orca.settings.get('autoStart')) !== true) return
-    const skip = new Set([...(await started()), ...failed, ...inFlight])
-    // Auto-start answers review requests only, not PRs you already reviewed.
-    for (const pr of pickNew(prs.filter((pr) => !pr.reviewed), skip)) {
-      try {
-        const { created } = await startOnce(pr, false)
-        if (created) await orca.host.call('notifications.show', { title: 'レビューのセッションを起動しました', body: `${keyOf(pr)} ${pr.title}` })
-      } catch (e) {
-        failed.add(keyOf(pr))
-        orca.log(`auto-start ${keyOf(pr)} failed: ${(e as Error).message}`)
-        await orca.host.call('notifications.show', { title: `${keyOf(pr)} のセッションを起動できませんでした`, body: (e as Error).message.slice(0, 200) })
-      }
-    }
   }
 
   async function loop(): Promise<void> {
