@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import type { ReviewPr } from './protocol.ts'
-import { groupsOf, rowsOf, sectionsOf, stackNameOf } from './rows.ts'
+import { groupsOf, rowsOf, sectionsOf, stackNameOf, mineOf } from './rows.ts'
 
 const pr: ReviewPr = { repo: 'a/b', number: 7, title: 'Fix it', url: 'https://x/7', author: 'me', updatedAt: '2026-11-18T00:00:00Z' }
 
@@ -13,10 +13,11 @@ test('rows name the agent state in a badge, the ones that need you first', () =>
       'a/b#2': { state: 'done', unread: true },
       'a/b#3': { state: 'working', unread: false },
       'a/b#4': { state: 'permission', unread: false },
-      'a/b#5': { state: 'done', unread: false }
+      'a/b#5': { state: 'done', unread: false },
+      'a/b#6': { state: 'inactive', unread: true }
     }
   })
-  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [3, 'running'], [1, undefined], [5, undefined], [6, undefined]])
+  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [6, 'unread'], [3, 'running'], [1, undefined], [5, undefined]])
 })
 
 test('groups rows by repository, only repositories with PRs, in first-row order', () => {
@@ -39,4 +40,11 @@ test('names a stack after the ticket ID of its bottom PR, else its number', () =
   const row = (title: string) => ({ pr: { ...pr, title }, rank: 3 })
   assert.equal(stackNameOf([row('[SMAL-2835] 決済'), row('続き')]), 'Stacked PR - SMAL-2835')
   assert.equal(stackNameOf([row('Fix it')]), 'Stacked PR - #7')
+})
+
+test('your PRs waiting on you come first, newest first within each', () => {
+  const my = (number: number, updatedAt: string, over = {}) =>
+    ({ ...pr, number, updatedAt, draft: false, decision: null, unresolved: 0, ci: null, conflict: false, ...over } as const)
+  const mine = [my(1, '2026-01-03'), my(2, '2026-01-01', { unresolved: 1 }), my(3, '2026-01-02', { ci: 'FAILURE' }), my(4, '2026-01-04', { decision: 'APPROVED' })]
+  assert.deepEqual(mineOf({ prs: [], fetchedAt: 0, mine: [...mine] }).map((p) => p.number), [3, 2, 4, 1])
 })

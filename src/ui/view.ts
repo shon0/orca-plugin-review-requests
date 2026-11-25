@@ -1,6 +1,7 @@
 // The panel's markup, built as a string from a plain state; pure, so the tests check it without a browser.
 // Every value from a PR is escaped. Controls say what they do with `data-act`.
-import { keyOf, rowsOf, sectionsOf, stackNameOf, type PrRow } from '../rows.ts'
+import { keyOf, mineOf, needsYou, rowsOf, sectionsOf, stackNameOf, type PrRow } from '../rows.ts'
+import type { MyPr } from '../protocol.ts'
 import type { UiState } from './state.ts'
 
 /** A state as main.ts holds it; the menu fields may be left out. */
@@ -41,10 +42,9 @@ export function ago(at: number, now: number): string {
 }
 
 function header(s: ViewState, now: number): string {
-  const prs = s.list?.prs
   const counts = s.list ? rowsOf(s.list) : []
   const n = (text: string) => counts.filter((r) => r.badge?.text === text).length
-  const parts = prs ? [`${prs.length} open`] : []
+  const parts: string[] = [] // the counts of PRs sit on the Reviews and My PRs titles
   if (n('blocked')) parts.push(`<span class="tone-warning">${n('blocked')} blocked</span>`)
   if (n('unread')) parts.push(`<span class="tone-info">${n('unread')} unread</span>`)
   if (s.list) parts.push(`Updated ${ago(s.list.fetchedAt, now)}`)
@@ -93,27 +93,72 @@ function card(row: PrRow, s: ViewState, now: number, index: number | null, paren
   </li>`
 }
 
-function body(s: ViewState, now: number): string {
-  if (s.list === null) return s.error ? '' : '<div class="skeleton" aria-label="読み込み中"><div></div><div></div><div></div></div>'
-  if (s.list.prs.length === 0) {
+/** Your PR: opens in the browser, and its pills say what it waits on. */
+function myCard(pr: MyPr, now: number): string {
+  const key = e(keyOf(pr))
+  const tone = needsYou(pr) ? 'warning' : pr.decision === 'APPROVED' ? 'success' : 'none'
+  const warn = (text: string, name?: keyof typeof PATHS) => `<span class="pill state tone-warning">${name ? icon(name) : ''}${text}</span>`
+  const pills = [
+    pr.draft ? '<span class="pill">Draft</span>' : '',
+    pr.decision === 'APPROVED' ? `<span class="pill state tone-success">${icon('check')}Approve 済み</span>`
+      : pr.decision === 'CHANGES_REQUESTED' ? warn('修正依頼')
+      : pr.draft ? '' : '<span class="pill">レビュー待ち</span>',
+    pr.unresolved ? warn(`未解決 ${pr.unresolved}`, 'message') : '',
+    pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? warn('CI 失敗') : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? '<span class="pill">CI 実行中</span>' : '',
+    pr.conflict ? warn('コンフリクト') : ''
+  ].join('')
+  return `<li class="card tone-${tone}">
+    <div class="grow">
+      <button class="card-open" data-act="browser" data-key="${key}" title="ブラウザで開く">${e(pr.title)}</button>
+      <div class="meta">
+        <a class="meta-item link above" href="${e(pr.url)}" data-act="link" data-key="${key}">${icon('pr')}#${pr.number}</a>
+        <span class="meta-item" title="${e(pr.updatedAt)}">${icon('clock')}${ago(Date.parse(pr.updatedAt), now)}</span>
+        ${pills}
+      </div>
+    </div>
+  </li>`
+}
+
+const repoSection = (repo: string, count: number, inner: string) => `<section class="repo">
+      <h3 class="repo-title">${icon('repo')}<span class="grow truncate">${e(repo)}</span><span class="count">${count}</span></h3>
+      ${inner}
+    </section>`
+
+/** A top-level part of the list: the reviews, or your own PRs. */
+const part = (title: string, count: number, inner: string) => `<section class="part">
+    <h2 class="part-title"><span class="grow truncate">${title}</span><span class="count">${count}</span></h2>
+    ${inner}
+  </section>`
+
+function reviews(s: ViewState, list: NonNullable<ViewState['list']>, now: number): string {
+  if (list.prs.length === 0) {
     return `<div class="empty">${icon('check', 'icon big')}
       <div class="empty-title">レビュー依頼はありません</div>
       <div class="subtitle">新しく依頼されると、ここに表示されます。</div>
     </div>`
   }
-  return sectionsOf(s.list).map(({ repo, groups }) => {
-    const total = groups.reduce((n, g) => n + g.rows.length, 0)
-    return `<section class="repo">
-      <h2 class="repo-title">${icon('repo')}<span class="grow truncate">${e(repo)}</span><span class="count">${total}</span></h2>
-      ${groups.map(({ stack, rows }) => {
-        const listed = (parent?: number) => rows.some((r) => r.pr.number === parent)
-        const cards = rows.map((r, i) => card(r, s, now, stack ? i + 1 : null, listed(r.pr.parent))).join('')
-        return stack
-          ? `<div class="stack"><div class="stack-title">${icon('layers')}${e(stackNameOf(rows))}</div><ol class="cards">${cards}</ol></div>`
-          : `<ul class="cards">${cards}</ul>`
-      }).join('')}
-    </section>`
-  }).join('')
+  return sectionsOf(list).map(({ repo, groups }) => repoSection(repo, groups.reduce((n, g) => n + g.rows.length, 0),
+    groups.map(({ stack, rows }) => {
+      const listed = (parent?: number) => rows.some((r) => r.pr.number === parent)
+      const cards = rows.map((r, i) => card(r, s, now, stack ? i + 1 : null, listed(r.pr.parent))).join('')
+      return stack
+        ? `<div class="stack"><div class="stack-title">${icon('layers')}${e(stackNameOf(rows))}</div><ol class="cards">${cards}</ol></div>`
+        : `<ul class="cards">${cards}</ul>`
+    }).join(''))).join('')
+}
+
+/** Your PRs by repository, repositories in the order their first PR comes in mineOf. */
+function mine(list: NonNullable<ViewState['list']>, now: number): string {
+  const byRepo = new Map<string, MyPr[]>()
+  for (const pr of mineOf(list)) byRepo.set(pr.repo, [...(byRepo.get(pr.repo) ?? []), pr])
+  return [...byRepo].map(([repo, prs]) =>
+    repoSection(repo, prs.length, `<ul class="cards">${prs.map((pr) => myCard(pr, now)).join('')}</ul>`)).join('')
+}
+
+function body(s: ViewState, now: number): string {
+  if (s.list === null) return s.error ? '' : '<div class="skeleton" aria-label="読み込み中"><div></div><div></div><div></div></div>'
+  const own = s.list.mine?.length ?? 0
+  return part('Reviews', s.list.prs.length, reviews(s, s.list, now)) + (own ? part('My PRs', own, mine(s.list, now)) : '')
 }
 
 function callout(s: ViewState): string {

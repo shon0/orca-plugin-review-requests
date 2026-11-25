@@ -22,14 +22,26 @@ export type ReviewPr = {
   parent?: number
 }
 
+/** A PR you opened, with what tells whether it waits on you. */
+export type MyPr = ReviewPr & {
+  draft: boolean
+  /** GitHub's reviewDecision; null when the repository requires no review. */
+  decision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
+  /** Review threads not resolved yet. */
+  unresolved: number
+  /** The combined check state of the last commit; null when it has no checks. */
+  ci: 'SUCCESS' | 'FAILURE' | 'ERROR' | 'PENDING' | 'EXPECTED' | null
+  conflict: boolean
+}
+
 /** Agent status of a workspace, as `workspace.list` reports it. */
 export type AgentState = 'working' | 'permission' | 'done' | 'active' | 'inactive'
 /** A workspace's agent status; `unread`: it has news you have not looked at, as Orca's sidebar marks it. */
 export type AgentStatus = { state: AgentState; unread: boolean }
 
 /** A fetched list, when it was fetched (ms since the epoch), and by repo#number the agent status of each PR's review worktree
- * and the comment its agent left on it (`orca worktree set --comment`). */
-export type PrList = { prs: ReviewPr[]; fetchedAt: number; agents?: Record<string, AgentStatus>; comments?: Record<string, string> }
+ * and the comment its agent left on it (`orca worktree set --comment`). `mine`: your own open PRs, Drafts too. */
+export type PrList = { prs: ReviewPr[]; mine?: MyPr[]; fetchedAt: number; agents?: Record<string, AgentStatus>; comments?: Record<string, string> }
 
 declare module 'orca' {
   interface PluginRequests {

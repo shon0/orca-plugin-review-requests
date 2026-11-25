@@ -1,5 +1,5 @@
 // How the panel orders and groups PRs; pure, so the tests check it without a frame.
-import { ticketOf, type PrList, type ReviewPr } from './protocol.ts'
+import { ticketOf, type MyPr, type PrList, type ReviewPr } from './protocol.ts'
 
 export type Badge = { text: string; tone: 'warning' | 'info' | 'neutral' }
 export type PrRow = { pr: ReviewPr; badge?: Badge; rank: number }
@@ -11,8 +11,9 @@ export function rowsOf(list: PrList): PrRow[] {
   const rowOf = (pr: ReviewPr): PrRow => {
     const status = list.agents?.[keyOf(pr)]
     if (status?.state === 'permission') return { pr, badge: { text: 'blocked', tone: 'warning' }, rank: 0 }
-    if (status?.state === 'done' && status.unread) return { pr, badge: { text: 'unread', tone: 'info' }, rank: 1 }
     if (status?.state === 'working') return { pr, badge: { text: 'running', tone: 'neutral' }, rank: 2 }
+    // Not only 'done': workspace.list reports a finished chat agent as 'inactive', still unread.
+    if (status?.unread) return { pr, badge: { text: 'unread', tone: 'info' }, rank: 1 }
     return { pr, rank: 3 }
   }
   return list.prs.map(rowOf).sort((a, b) => a.rank - b.rank) // stable, so the list's order stays within a rank
@@ -50,3 +51,11 @@ export function sectionsOf(list: PrList): { repo: string; groups: Group[] }[] {
   for (const row of rowsOf(list)) byRepo.set(row.pr.repo, [...(byRepo.get(row.pr.repo) ?? []), row])
   return [...byRepo].map(([repo, rows]) => ({ repo, groups: groupsOf(rows) }))
 }
+
+/** Whether your PR waits on you: changes requested, a thread unresolved, checks failed or a conflict. */
+export const needsYou = (pr: MyPr) =>
+  pr.decision === 'CHANGES_REQUESTED' || pr.unresolved > 0 || pr.ci === 'FAILURE' || pr.ci === 'ERROR' || pr.conflict
+
+/** Your PRs, the ones waiting on you first, newest first within each. */
+export const mineOf = (list: PrList): MyPr[] => [...(list.mine ?? [])]
+  .sort((a, b) => Number(needsYou(b)) - Number(needsYou(a)) || b.updatedAt.localeCompare(a.updatedAt))

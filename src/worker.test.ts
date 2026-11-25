@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, commentsOf, fillPrompt, firstTabsToClose, mergePrs, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -89,4 +89,16 @@ test('a PR sits on the open non-Draft PR whose head is its base', () => {
   assert.equal(prOf(node([{ number: 1, isDraft: true }])).parent, undefined) // a feature-branch PR
   assert.equal(prOf(node(null)).parent, undefined) // base branch deleted
   assert.deepEqual(prOf(node([])), { repo: 'a/b', number: 2, title: 'T', url: 'u', author: 'me', updatedAt: 'd' })
+})
+
+test('reads your PR: unresolved threads, the last commit checks and a conflict', () => {
+  const node = {
+    number: 9, title: 'T', url: 'u', updatedAt: 'd', author: { login: 'me' }, repository: { nameWithOwner: 'a/b' },
+    isDraft: true, reviewDecision: 'CHANGES_REQUESTED', mergeable: 'CONFLICTING',
+    reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] },
+    commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE' } } }] }
+  }
+  const mine = myPrOf(node)
+  assert.deepEqual([mine.draft, mine.decision, mine.unresolved, mine.ci, mine.conflict], [true, 'CHANGES_REQUESTED', 2, 'FAILURE', true])
+  assert.equal(myPrOf({ ...node, commits: { nodes: [{ commit: { statusCheckRollup: null } }] }, mergeable: 'UNKNOWN' }).ci, null)
 })

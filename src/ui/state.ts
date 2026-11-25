@@ -28,7 +28,7 @@ export function closeMenu(s: UiState): void {
 export function onAct(s: UiState, act: string | undefined, key: string | undefined, inMenu: boolean): Effect | null {
   // With a menu open, a click elsewhere only closes it.
   if (s.menu && !inMenu) { closeMenu(s); return null }
-  const pr = s.list?.prs.find((p) => keyOf(p) === key)
+  const pr = [...(s.list?.prs ?? []), ...(s.list?.mine ?? [])].find((p) => keyOf(p) === key)
   if (act === 'refresh') return { kind: 'load' }
   if (!pr) return null
   const request = (method: Method): Effect | null => {

@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { ticketOf, type AgentStatus, type PrList, type ReviewPr } from './protocol'
+import { ticketOf, type AgentStatus, type MyPr, type PrList, type ReviewPr } from './protocol'
 import { samplePrList } from './sample'
 
 const run = promisify(execFile)
@@ -52,9 +52,31 @@ export function prOf(node: any): ReviewPr {
 
 async function searchPrs(filter: string): Promise<ReviewPr[]> {
   const { stdout } = await run('gh', [
-    'api', 'graphql', '-f', `query=${SEARCH}`, '-f', `q=is:pr is:open draft:false ${filter}`
+    'api', 'graphql', '-f', `query=${SEARCH}`, '-f', `q=is:pr is:open draft:false -author:@me ${filter}`
   ], { env })
   return (JSON.parse(stdout).data.search.nodes as any[]).filter((n) => n.number).map(prOf)
+}
+
+// shortcut: counts the first 100 review threads only; a PR with more shows too few unresolved.
+const MINE = `query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest {
+  number title url updatedAt isDraft reviewDecision mergeable author { login } repository { nameWithOwner }
+  reviewThreads(first: 100) { nodes { isResolved } }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+} } } }`
+
+/** A search result of your own PRs as a MyPr. */
+export function myPrOf(node: any): MyPr {
+  return {
+    ...prOf(node), draft: node.isDraft === true, decision: node.reviewDecision ?? null,
+    unresolved: (node.reviewThreads?.nodes ?? []).filter((t: any) => !t.isResolved).length,
+    ci: node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null,
+    conflict: node.mergeable === 'CONFLICTING'
+  }
+}
+
+async function listMine(): Promise<MyPr[]> {
+  const { stdout } = await run('gh', ['api', 'graphql', '-f', `query=${MINE}`, '-f', 'q=is:pr is:open author:@me'], { env })
+  return (JSON.parse(stdout).data.search.nodes as any[]).filter((n) => n.number).map(myPrOf)
 }
 
 /** Requested PRs, then reviewed ones not already requested marked `reviewed`, newest first. */
@@ -322,8 +344,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (await demo()) {
       latest = samplePrList(Date.now())
     } else {
-      const prs = await listPrs(await me())
-      latest = { prs, fetchedAt: Date.now(), ...(await agentStates().catch(() => ({}))) }
+      const [prs, mine] = await Promise.all([me().then(listPrs), listMine()])
+      latest = { prs, mine, fetchedAt: Date.now(), ...(await agentStates().catch(() => ({}))) }
     }
     const { prs } = latest
     orca.panels.post('prs.changed', latest)

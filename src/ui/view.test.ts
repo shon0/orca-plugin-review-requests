@@ -7,7 +7,7 @@ const NOW = 1_800_000_000_000
 
 test('renders cards with state, age, reviewed and stack steps', () => {
   const html = view({ list: samplePrList(NOW), error: null, starting: null }, NOW)
-  assert.match(html, /7 open · <span class="tone-warning">1 blocked<\/span> · <span class="tone-info">1 unread<\/span> · Updated 3m ago/)
+  assert.match(html, /<div class="subtitle"><span class="tone-warning">1 blocked<\/span> · <span class="tone-info">1 unread<\/span> · Updated 3m ago/)
   assert.match(html, /data-act="start" data-key="acme\/web#101" title="ワークスペースを開く">ログイン画面/)
   assert.match(html, /3h ago/)
   assert.match(html, /1d ago<\/span>\s*<span class="pill">.*レビュー済み/) // #104 only
@@ -54,4 +54,19 @@ test('shows a skeleton, an empty state, and an error with retry', () => {
 
 test('ages read as minutes, hours and days', () => {
   assert.deepEqual([0, 5, 180, 3000].map((m) => ago(NOW - m * 60_000, NOW)), ['just now', '5m ago', '3h ago', '2d ago'])
+})
+
+test('your PRs sit in their own section and open in the browser', () => {
+  const html = view({ list: samplePrList(NOW), error: null, starting: null }, NOW)
+  const mine = html.slice(html.indexOf('My PRs'))
+  assert.match(mine, /My PRs<\/span><span class="count">4<\/span>/)
+  assert.match(html, /Reviews<\/span><span class="count">7<\/span>/)
+  assert.match(mine, /acme\/web<\/span><span class="count">2<\/span>/) // grouped by repository, as the reviews are
+  assert.match(mine, /data-act="browser" data-key="acme\/api#203" title="ブラウザで開く">/)
+  assert.match(mine, /修正依頼.*未解決 2/s)
+  assert.match(mine, /CI 失敗.*コンフリクト/s)
+  assert.match(mine, />Draft<.*CI 実行中/s)
+  assert.equal(mine.includes('data-act="start"'), false)
+  const empty = view({ list: { ...samplePrList(NOW), prs: [] }, error: null, starting: null }, NOW)
+  assert.match(empty, /レビュー依頼はありません.*My PRs/s)
 })
