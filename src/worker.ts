@@ -15,7 +15,7 @@ const env = {
 
 export function fillPrompt(template: string, pr: ReviewPr, branch: string): string {
   const values: Record<string, string> = {
-    url: pr.url, number: String(pr.number), title: pr.title, repo: pr.repo, author: pr.author, branch
+    url: pr.url, number: String(pr.number), title: pr.title, repo: pr.repo, author: pr.author, branch, bot: BOT_ID
   }
   return template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 }
@@ -33,7 +33,9 @@ const FRESH = 'fresh' // workspace id -> creation time of review worktrees whose
 const MAX_AUTO_STARTS = 5
 const SETUP_QUIET_MS = 2 * 60_000 // setup leaves its shell open, so quiet output is the only sign it finished
 const FRESH_MS = 30 * 60_000
-const BOT = 'レビューがんばる君' // review worktrees go under this bot's home, so they don't bury the project list
+// Review worktrees go under this bot's home, so they don't bury the project list.
+// The id, not the name, so renaming the bot keeps working.
+const BOT_ID = 'f52f79bb-e145-4686-87a6-3925e8fc810f'
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
 const SEARCH = `query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
@@ -197,9 +199,13 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   /** Puts the workspace under the bot's home; workspace.create takes no parent, so the CLI sets it after. */
   async function underBot(workspaceId: string): Promise<void> {
+    // worktree ps names bots but has no ids, so look the name up first.
+    const bots: { id: string; name: string }[] = JSON.parse((await run('orca', ['bot', 'list', '--json'], { env })).stdout).result?.bots ?? []
+    const bot = bots.find((b) => b.id === BOT_ID)?.name
+    if (!bot) throw new Error(`bot ${BOT_ID} が見つかりません`)
     const { stdout } = await run('orca', ['worktree', 'ps', '--json'], { env })
-    const home = botHomeOf(JSON.parse(stdout).result?.worktrees ?? [], BOT)
-    if (!home) throw new Error(`bot「${BOT}」のホームが見つかりません`)
+    const home = botHomeOf(JSON.parse(stdout).result?.worktrees ?? [], bot)
+    if (!home) throw new Error(`bot「${bot}」のホームが見つかりません`)
     await run('orca', ['worktree', 'set', '--worktree', workspaceId, '--parent-worktree', home, '--json'], { env })
   }
 
@@ -310,7 +316,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       open
     })
     await orca.storage.set(FRESH, { ...(await freshOf()), [workspaceId]: Date.now() })
-    await underBot(workspaceId).catch((e) => orca.log(`move ${workspaceId} under ${BOT} failed: ${(e as Error).message}`))
+    await underBot(workspaceId).catch((e) => orca.log(`move ${workspaceId} under bot ${BOT_ID} failed: ${(e as Error).message}`))
     // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
     try {
       await run('orca', [
