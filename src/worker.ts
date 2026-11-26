@@ -33,6 +33,7 @@ const FRESH = 'fresh' // workspace id -> creation time of review worktrees whose
 const MAX_AUTO_STARTS = 5
 const SETUP_QUIET_MS = 2 * 60_000 // setup leaves its shell open, so quiet output is the only sign it finished
 const FRESH_MS = 30 * 60_000
+const BOT = 'レビューがんばる君' // review worktrees go under this bot's home, so they don't bury the project list
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
 const SEARCH = `query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
@@ -138,6 +139,10 @@ export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace
   }))
 }
 
+/** The worktreeId (`folder:<id>`) of the named bot's home among `orca worktree ps` rows, or undefined. */
+export const botHomeOf = (rows: { worktreeId: string; bot?: string; botHome?: boolean }[], bot: string) =>
+  rows.find((r) => r.botHome && r.bot === bot)?.worktreeId
+
 /** repo#number -> the non-empty comment on its tracked workspace, matched to `orca worktree list` rows by path. */
 export function commentsOf(ids: Record<string, string>, workspaces: Workspace[], worktrees: { path: string; comment?: string }[]): Record<string, string> {
   const pathOf = new Map(workspaces.map((w) => [w.id, w.path]))
@@ -188,6 +193,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   async function freshOf(): Promise<Record<string, number>> {
     const value = await orca.storage.get(FRESH)
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {}
+  }
+
+  /** Puts the workspace under the bot's home; workspace.create takes no parent, so the CLI sets it after. */
+  async function underBot(workspaceId: string): Promise<void> {
+    const { stdout } = await run('orca', ['worktree', 'ps', '--json'], { env })
+    const home = botHomeOf(JSON.parse(stdout).result?.worktrees ?? [], BOT)
+    if (!home) throw new Error(`bot「${BOT}」のホームが見つかりません`)
+    await run('orca', ['worktree', 'set', '--worktree', workspaceId, '--parent-worktree', home, '--json'], { env })
   }
 
   /** Closes the first tabs of review worktrees this plugin created, until each is half an hour old. */
@@ -297,6 +310,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       open
     })
     await orca.storage.set(FRESH, { ...(await freshOf()), [workspaceId]: Date.now() })
+    await underBot(workspaceId).catch((e) => orca.log(`move ${workspaceId} under ${BOT} failed: ${(e as Error).message}`))
     // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
     try {
       await run('orca', [

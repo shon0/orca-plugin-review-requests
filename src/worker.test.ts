@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -101,4 +101,14 @@ test('reads your PR: unresolved threads, the last commit checks and a conflict',
   const mine = myPrOf(node)
   assert.deepEqual([mine.draft, mine.decision, mine.unresolved, mine.ci, mine.conflict], [true, 'CHANGES_REQUESTED', 2, 'FAILURE', true])
   assert.equal(myPrOf({ ...node, commits: { nodes: [{ commit: { statusCheckRollup: null } }] }, mergeable: 'UNKNOWN' }).ci, null)
+})
+
+test("finds the named bot's home, not another bot's or a worktree", () => {
+  const rows = [
+    { worktreeId: 'a::/x', bot: 'レビューがんばる君' },
+    { worktreeId: 'folder:other', bot: 'Workspace cleanup', botHome: true },
+    { worktreeId: 'folder:home', bot: 'レビューがんばる君', botHome: true }
+  ]
+  assert.equal(botHomeOf(rows, 'レビューがんばる君'), 'folder:home')
+  assert.equal(botHomeOf(rows, 'nobody'), undefined)
 })
