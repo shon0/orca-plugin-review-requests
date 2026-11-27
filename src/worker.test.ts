@@ -4,7 +4,7 @@ import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabs
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
-  assert.equal(fillPrompt('{url} {repo}#{number} {branch} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 {nope}')
+  assert.equal(fillPrompt('{url} {repo}#{number} {branch} bot:{bot} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 bot:f52f79bb-e145-4686-87a6-3925e8fc810f {nope}')
 })
 
 test('reads owner/repo from GitHub remote URLs', () => {
@@ -105,10 +105,10 @@ test('reads your PR: unresolved threads, the last commit checks and a conflict',
 
 test("finds the named bot's home, not another bot's or a worktree", () => {
   const rows = [
-    { worktreeId: 'a::/x', bot: 'レビューがんばる君' },
+    { worktreeId: 'a::/x', bot: 'Revy' },
     { worktreeId: 'folder:other', bot: 'Workspace cleanup', botHome: true },
-    { worktreeId: 'folder:home', bot: 'レビューがんばる君', botHome: true }
+    { worktreeId: 'folder:home', bot: 'Revy', botHome: true }
   ]
-  assert.equal(botHomeOf(rows, 'レビューがんばる君'), 'folder:home')
+  assert.equal(botHomeOf(rows, 'Revy'), 'folder:home')
   assert.equal(botHomeOf(rows, 'nobody'), undefined)
 })
