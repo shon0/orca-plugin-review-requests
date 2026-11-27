@@ -15,7 +15,7 @@ const env = {
 
 export function fillPrompt(template: string, pr: ReviewPr, branch: string): string {
   const values: Record<string, string> = {
-    url: pr.url, number: String(pr.number), title: pr.title, repo: pr.repo, author: pr.author, branch, bot: BOT_ID
+    url: pr.url, number: String(pr.number), title: pr.title, repo: pr.repo, author: pr.author, branch
   }
   return template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 }
