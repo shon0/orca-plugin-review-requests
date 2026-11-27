@@ -91,15 +91,15 @@ test('a PR sits on the open non-Draft PR whose head is its base', () => {
   assert.deepEqual(prOf(node([])), { repo: 'a/b', number: 2, title: 'T', url: 'u', author: 'me', updatedAt: 'd' })
 })
 
-test('reads your PR: unresolved threads, the last commit checks and a conflict', () => {
+test('reads your PR: comments in the conversation and threads, the last commit checks and a conflict', () => {
   const node = {
     number: 9, title: 'T', url: 'u', updatedAt: 'd', author: { login: 'me' }, repository: { nameWithOwner: 'a/b' },
     isDraft: true, reviewDecision: 'CHANGES_REQUESTED', mergeable: 'CONFLICTING',
-    reviewThreads: { nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }] },
+    comments: { totalCount: 1 }, reviewThreads: { nodes: [{ comments: { totalCount: 2 } }, { comments: { totalCount: 3 } }] },
     commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE' } } }] }
   }
   const mine = myPrOf(node)
-  assert.deepEqual([mine.draft, mine.decision, mine.unresolved, mine.ci, mine.conflict], [true, 'CHANGES_REQUESTED', 2, 'FAILURE', true])
+  assert.deepEqual([mine.draft, mine.decision, mine.comments, mine.ci, mine.conflict], [true, 'CHANGES_REQUESTED', 6, 'FAILURE', true])
   assert.equal(myPrOf({ ...node, commits: { nodes: [{ commit: { statusCheckRollup: null } }] }, mergeable: 'UNKNOWN' }).ci, null)
 })
 

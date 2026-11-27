@@ -60,10 +60,10 @@ async function searchPrs(filter: string): Promise<ReviewPr[]> {
   return (JSON.parse(stdout).data.search.nodes as any[]).filter((n) => n.number).map(prOf)
 }
 
-// shortcut: counts the first 100 review threads only; a PR with more shows too few unresolved.
+// shortcut: counts the first 100 review threads only; a PR with more shows too few comments.
 const MINE = `query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest {
   number title url updatedAt isDraft reviewDecision mergeable author { login } repository { nameWithOwner }
-  reviewThreads(first: 100) { nodes { isResolved } }
+  comments { totalCount } reviewThreads(first: 100) { nodes { comments { totalCount } } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
 } } } }`
 
@@ -71,7 +71,7 @@ const MINE = `query($q: String!) { search(query: $q, type: ISSUE, first: 50) { n
 export function myPrOf(node: any): MyPr {
   return {
     ...prOf(node), draft: node.isDraft === true, decision: node.reviewDecision ?? null,
-    unresolved: (node.reviewThreads?.nodes ?? []).filter((t: any) => !t.isResolved).length,
+    comments: (node.comments?.totalCount ?? 0) + (node.reviewThreads?.nodes ?? []).reduce((n: number, t: any) => n + (t.comments?.totalCount ?? 0), 0),
     ci: node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null,
     conflict: node.mergeable === 'CONFLICTING'
   }

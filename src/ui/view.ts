@@ -103,7 +103,7 @@ function myCard(pr: MyPr, now: number): string {
     pr.decision === 'APPROVED' ? `<span class="pill state tone-success">${icon('check')}Approve 済み</span>`
       : pr.decision === 'CHANGES_REQUESTED' ? warn('修正依頼')
       : pr.draft ? '' : '<span class="pill">レビュー待ち</span>',
-    pr.unresolved ? warn(`未解決 ${pr.unresolved}`, 'message') : '',
+    pr.comments ? `<span class="pill" title="コメント ${pr.comments} 件">${icon('message')}${pr.comments}</span>` : '',
     pr.ci === 'FAILURE' || pr.ci === 'ERROR' ? warn('CI 失敗') : pr.ci === 'PENDING' || pr.ci === 'EXPECTED' ? '<span class="pill">CI 実行中</span>' : '',
     pr.conflict ? warn('コンフリクト') : ''
   ].join('')

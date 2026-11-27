@@ -52,9 +52,9 @@ export function sectionsOf(list: PrList): { repo: string; groups: Group[] }[] {
   return [...byRepo].map(([repo, rows]) => ({ repo, groups: groupsOf(rows) }))
 }
 
-/** Whether your PR waits on you: changes requested, a thread unresolved, checks failed or a conflict. */
+/** Whether your PR waits on you: changes requested, checks failed or a conflict. */
 export const needsYou = (pr: MyPr) =>
-  pr.decision === 'CHANGES_REQUESTED' || pr.unresolved > 0 || pr.ci === 'FAILURE' || pr.ci === 'ERROR' || pr.conflict
+  pr.decision === 'CHANGES_REQUESTED' || pr.ci === 'FAILURE' || pr.ci === 'ERROR' || pr.conflict
 
 /** Your PRs, the ones waiting on you first, newest first within each. */
 export const mineOf = (list: PrList): MyPr[] => [...(list.mine ?? [])]

@@ -44,7 +44,7 @@ test('names a stack after the ticket ID of its bottom PR, else its number', () =
 
 test('your PRs waiting on you come first, newest first within each', () => {
   const my = (number: number, updatedAt: string, over = {}) =>
-    ({ ...pr, number, updatedAt, draft: false, decision: null, unresolved: 0, ci: null, conflict: false, ...over } as const)
-  const mine = [my(1, '2026-01-03'), my(2, '2026-01-01', { unresolved: 1 }), my(3, '2026-01-02', { ci: 'FAILURE' }), my(4, '2026-01-04', { decision: 'APPROVED' })]
-  assert.deepEqual(mineOf({ prs: [], fetchedAt: 0, mine: [...mine] }).map((p) => p.number), [3, 2, 4, 1])
+    ({ ...pr, number, updatedAt, draft: false, decision: null, comments: 0, ci: null, conflict: false, ...over } as const)
+  const mine = [my(1, '2026-01-03'), my(2, '2026-01-01', { conflict: true }), my(5, '2026-01-05', { comments: 3 }), my(3, '2026-01-02', { ci: 'FAILURE' }), my(4, '2026-01-04', { decision: 'APPROVED' })]
+  assert.deepEqual(mineOf({ prs: [], fetchedAt: 0, mine: [...mine] }).map((p) => p.number), [3, 2, 5, 4, 1])
 })

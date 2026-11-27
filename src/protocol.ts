@@ -27,8 +27,8 @@ export type MyPr = ReviewPr & {
   draft: boolean
   /** GitHub's reviewDecision; null when the repository requires no review. */
   decision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null
-  /** Review threads not resolved yet. */
-  unresolved: number
+  /** Comments on the PR: the conversation's and those in review threads, yours and bots' too. */
+  comments: number
   /** The combined check state of the last commit; null when it has no checks. */
   ci: 'SUCCESS' | 'FAILURE' | 'ERROR' | 'PENDING' | 'EXPECTED' | null
   conflict: boolean

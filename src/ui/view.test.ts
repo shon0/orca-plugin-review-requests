@@ -63,7 +63,7 @@ test('your PRs sit in their own section and open in the browser', () => {
   assert.match(html, /Reviews<\/span><span class="count">7<\/span>/)
   assert.match(mine, /acme\/web<\/span><span class="count">2<\/span>/) // grouped by repository, as the reviews are
   assert.match(mine, /data-act="browser" data-key="acme\/api#203" title="ブラウザで開く">/)
-  assert.match(mine, /修正依頼.*未解決 2/s)
+  assert.match(mine, /修正依頼.*title="コメント 5 件">.*5<\/span>/s)
   assert.match(mine, /CI 失敗.*コンフリクト/s)
   assert.match(mine, />Draft<.*CI 実行中/s)
   assert.equal(mine.includes('data-act="start"'), false)
