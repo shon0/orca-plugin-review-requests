@@ -4,7 +4,7 @@ import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabs
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
-  assert.equal(fillPrompt('{url} {repo}#{number} {branch} bot:{bot} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 bot:f52f79bb-e145-4686-87a6-3925e8fc810f {nope}')
+  assert.equal(fillPrompt('{url} {repo}#{number} {branch} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 {nope}')
 })
 
 test('reads owner/repo from GitHub remote URLs', () => {

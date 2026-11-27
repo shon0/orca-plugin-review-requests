@@ -45,10 +45,10 @@
       {
         "key": "prompt",
         "title": "最初のプロンプト",
-        "description": "{url} {number} {title} {repo} {author} {branch} を PR の値に、{bot} をレビューを知らせる bot の id に置き換える。空ならプロンプトを送らない",
+        "description": "{url} {number} {title} {repo} {author} {branch} を PR の値に置き換える。空ならプロンプトを送らない",
         "type": "string",
         "multiline": true,
-        "default": "{url} をレビューしてください。\nレビューを始めるときに `orca orchestration send --to bot:{bot} --type status --subject \"レビュー開始: {repo}#{number}\" --body \"PR: {url}\"` で bot に知らせてください。\nレビューが終わるたびに、指摘の件数を観点ごとに `orca worktree set --worktree current --comment \"不具合 N・要件 N・テスト N\"` で書いてください（N は件数）。再レビューしたときも書き直してください。あわせて、`orca orchestration send --to bot:{bot} --type status --subject \"レビュー完了: {repo}#{number}\" --body \"不具合 N・要件 N・テスト N {url}\"` で bot に知らせてください（N は同じ件数）。"
+        "default": "{url} をレビューしてください。\nレビューが終わるたびに、指摘の件数を観点ごとに `orca worktree set --worktree current --comment \"不具合 N・要件 N・テスト N\"` で書いてください（N は件数）。再レビューしたときも書き直してください。"
       },
       {
         "key": "demo",
