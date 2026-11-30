@@ -33,9 +33,6 @@ const FRESH = 'fresh' // workspace id -> creation time of review worktrees whose
 const MAX_AUTO_STARTS = 5
 const SETUP_QUIET_MS = 2 * 60_000 // setup leaves its shell open, so quiet output is the only sign it finished
 const FRESH_MS = 30 * 60_000
-// Review worktrees go under this bot's home, so they don't bury the project list.
-// The id, not the name, so renaming the bot keeps working.
-const BOT_ID = 'f52f79bb-e145-4686-87a6-3925e8fc810f'
 const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
 const SEARCH = `query($q: String!) { search(query: $q, type: ISSUE, first: 100) { nodes { ... on PullRequest {
@@ -197,12 +194,13 @@ export default function activate(orca: OrcaWorkerApi): void {
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, number>) : {}
   }
 
-  /** Puts the workspace under the bot's home; workspace.create takes no parent, so the CLI sets it after. */
-  async function underBot(workspaceId: string): Promise<void> {
+  /** Puts the workspace under the bot's home, so review worktrees don't bury the project list; workspace.create takes no parent, so the CLI sets it after. */
+  async function underBot(workspaceId: string, botKey: string): Promise<void> {
     // worktree ps names bots but has no ids, so look the name up first.
     const bots: { id: string; name: string }[] = JSON.parse((await run('orca', ['bot', 'list', '--json'], { env })).stdout).result?.bots ?? []
-    const bot = bots.find((b) => b.id === BOT_ID)?.name
-    if (!bot) throw new Error(`bot ${BOT_ID} が見つかりません`)
+    // An id survives renaming the bot; a name is easier to type.
+    const bot = bots.find((b) => b.id === botKey || b.name === botKey)?.name
+    if (!bot) throw new Error(`bot「${botKey}」が見つかりません`)
     const { stdout } = await run('orca', ['worktree', 'ps', '--json'], { env })
     const home = botHomeOf(JSON.parse(stdout).result?.worktrees ?? [], bot)
     if (!home) throw new Error(`bot「${bot}」のホームが見つかりません`)
@@ -316,7 +314,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       open
     })
     await orca.storage.set(FRESH, { ...(await freshOf()), [workspaceId]: Date.now() })
-    await underBot(workspaceId).catch((e) => orca.log(`move ${workspaceId} under bot ${BOT_ID} failed: ${(e as Error).message}`))
+    const botKey = typeof settings.bot === 'string' ? settings.bot.trim() : ''
+    if (botKey) await underBot(workspaceId, botKey).catch((e) => orca.log(`move ${workspaceId} under bot ${botKey} failed: ${(e as Error).message}`))
     // workspace.create's agent always opens a terminal; the CLI can start it as a chat.
     try {
       await run('orca', [

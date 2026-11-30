@@ -51,6 +51,13 @@
         "default": "{url} をレビューしてください。\nレビューが終わるたびに、指摘の件数を観点ごとに `orca worktree set --worktree current --comment \"不具合 N・要件 N・テスト N\"` で書いてください（N は件数）。再レビューしたときも書き直してください。"
       },
       {
+        "key": "bot",
+        "title": "worktree を置く bot",
+        "description": "作った worktree をこの bot のホームの下に移す。bot の名前か id を入れる。id は orca bot list を実行すると id address: bot: のあとに出る。id なら bot の名前を変えても移せる。空なら移さず、プロジェクトの下に置く",
+        "type": "string",
+        "default": ""
+      },
+      {
         "key": "demo",
         "title": "見本のデータを表示する",
         "description": "パネルの見た目を確かめるために、本物の PR の代わりに見本の PR を表示する。見本の PR では、自動起動も worktree の自動削除もしない",
