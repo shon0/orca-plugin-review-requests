@@ -62,11 +62,11 @@ test('merges reviewed PRs after dropping requested ones, newest first', () => {
   assert.deepEqual(merged.map((p) => [p.number, p.reviewed]), [[2, undefined], [3, true], [1, undefined]])
 })
 
-test('names the workspace after the ticket ID that starts the title, else the PR number', () => {
-  const pr = (title: string) => ({ repo: 'a/b', number: 7, title, url: '', author: '', updatedAt: '' })
-  assert.equal(workspaceNameOf(pr('[SMAL-2618] 確認画面を作る')), 'review-SMAL-2618')
-  assert.equal(workspaceNameOf(pr('SMAL-2806 URL を削除する')), 'review-SMAL-2806')
-  assert.equal(workspaceNameOf(pr('Merge release into master')), 'review-7')
+test('names the workspace after the repository and the ticket ID that starts the title, else the PR number', () => {
+  const pr = (title: string) => ({ repo: 'a/selene', number: 7, title, url: '', author: '', updatedAt: '' })
+  assert.equal(workspaceNameOf(pr('[SMAL-2618] 確認画面を作る')), 'selene_SMAL-2618')
+  assert.equal(workspaceNameOf(pr('SMAL-2806 URL を削除する')), 'selene_SMAL-2806')
+  assert.equal(workspaceNameOf(pr('Merge release into master')), 'selene_7')
 })
 
 test('closes the first shell at once and setup only once quiet', () => {

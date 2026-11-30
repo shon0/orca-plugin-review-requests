@@ -101,9 +101,9 @@ async function listPrs(login: string): Promise<ReviewPr[]> {
   return mergePrs(requested, reviewed.map((pr, i) => (approved[i] ? { ...pr, approved: true } : pr)))
 }
 
-/** review-<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else review-<number>. */
+/** <repo>_<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else <repo>_<number>. */
 export function workspaceNameOf(pr: ReviewPr): string {
-  return `review-${ticketOf(pr.title) ?? pr.number}`
+  return `${pr.repo.split('/').pop()}_${ticketOf(pr.title) ?? pr.number}`
 }
 
 /** PRs to auto-start: not started before and not skipped, newest first, at most `max`. */
