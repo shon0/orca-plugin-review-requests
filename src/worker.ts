@@ -20,10 +20,35 @@ export function fillPrompt(template: string, pr: ReviewPr, branch: string): stri
   return template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all)
 }
 
-/** owner/repo (lowercased) of a GitHub remote URL, or null. */
-export function repoOf(url: string): string | null {
-  const m = url.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i)
-  return m ? m[1].toLowerCase() : null
+/** Host and owner/repo (lowercased) of a Git remote URL, either URL-style or scp-style (git@host:owner/repo); else null. */
+export function remoteOf(url: string): { host: string; repo: string; ssh: boolean } | null {
+  const u = url.trim()
+  let host: string, path: string, ssh: boolean
+  if (u.includes('://')) {
+    try {
+      const parsed = new URL(u)
+      host = parsed.hostname; path = parsed.pathname; ssh = parsed.protocol === 'ssh:'
+    } catch { return null }
+  } else {
+    const m = u.match(/^(?:[^@/]+@)?([^:/]+):(.+)$/)
+    if (!m) return null
+    host = m[1]; path = m[2]; ssh = true
+  }
+  const repo = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '')
+  return /^[^/]+\/[^/]+$/.test(repo) ? { host: host.toLowerCase(), repo: repo.toLowerCase(), ssh } : null
+}
+
+const isGitHub = (host: string) => host === 'github.com' || host === 'ssh.github.com'
+
+/** owner/repo of a GitHub remote URL, or null; SSH host aliases in ~/.ssh/config are resolved with ssh -G. */
+async function repoOf(url: string): Promise<string | null> {
+  const remote = remoteOf(url)
+  if (!remote) return null
+  if (isGitHub(remote.host)) return remote.repo
+  if (!remote.ssh) return null
+  const { stdout } = await run('ssh', ['-G', remote.host], { env })
+  const host = stdout.match(/^hostname (.+)$/m)?.[1].trim().toLowerCase()
+  return host && isGitHub(host) ? remote.repo : null
 }
 
 const STARTED = 'started' // repo#number of PRs this plugin already started; never restarted
@@ -281,7 +306,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const candidates = projects.filter((p) => p.kind === 'git' && p.hostId === 'local')
     const repos = await Promise.all(candidates.map((p) =>
       run('git', ['-C', p.path, 'remote', 'get-url', 'origin'], { env })
-        .then(({ stdout }) => repoOf(stdout), () => null)
+        .then(({ stdout }) => repoOf(stdout)).catch(() => null)
     ))
     const project = candidates.find((_, i) => repos[i] === pr.repo.toLowerCase())
     if (!project) throw new Error(`${pr.repo} が Orca のプロジェクトにありません。先にプロジェクトとして追加してください`)

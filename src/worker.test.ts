@@ -1,17 +1,23 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, repoOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, remoteOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
   assert.equal(fillPrompt('{url} {repo}#{number} {branch} {nope}', pr, 'origin/pr/7'), 'https://x/7 a/b#7 origin/pr/7 {nope}')
 })
 
-test('reads owner/repo from GitHub remote URLs', () => {
-  assert.equal(repoOf('https://github.com/shon0/lab.git\n'), 'shon0/lab')
-  assert.equal(repoOf('git@github.com:Sumashin/smaluna-meta.git'), 'sumashin/smaluna-meta')
-  assert.equal(repoOf('https://github.com/a/b'), 'a/b')
-  assert.equal(repoOf('https://gitlab.com/a/b.git'), null)
+test('reads the host and owner/repo from remote URLs', () => {
+  assert.deepEqual(remoteOf('https://github.com/shon0/lab.git\n'), { host: 'github.com', repo: 'shon0/lab', ssh: false })
+  assert.deepEqual(remoteOf('git@github.com:Sumashin/smaluna-meta.git'), { host: 'github.com', repo: 'sumashin/smaluna-meta', ssh: true })
+  assert.deepEqual(remoteOf('https://github.com/a/b'), { host: 'github.com', repo: 'a/b', ssh: false })
+  assert.deepEqual(remoteOf('git@github-work:a/b.git'), { host: 'github-work', repo: 'a/b', ssh: true })
+  assert.deepEqual(remoteOf('github-work:a/b'), { host: 'github-work', repo: 'a/b', ssh: true })
+  assert.deepEqual(remoteOf('ssh://git@ssh.github.com:443/a/b.git'), { host: 'ssh.github.com', repo: 'a/b', ssh: true })
+  assert.deepEqual(remoteOf('git@github.com:123/b.git'), { host: 'github.com', repo: '123/b', ssh: true })
+  assert.deepEqual(remoteOf('https://gitlab.com/a/b.git'), { host: 'gitlab.com', repo: 'a/b', ssh: false })
+  assert.equal(remoteOf('/local/path/repo'), null)
+  assert.equal(remoteOf('https://github.com/a'), null)
 })
 
 test('picks PRs not started or failed before, at most five', () => {
