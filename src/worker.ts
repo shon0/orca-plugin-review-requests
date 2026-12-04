@@ -139,6 +139,12 @@ export function agentStatesOf(ids: Record<string, string>, workspaces: Workspace
 }
 
 /** The worktreeId (`folder:<id>`) of the named bot's home among `orca worktree ps` rows, or undefined. */
+/** The name of the bot whose id or name is `key`; `orca bot list` prints both with a `bot:` prefix, so one is ignored. */
+export const botNameOf = (bots: { id: string; name: string }[], key: string) => {
+  const k = key.replace(/^bot:/, '')
+  return bots.find((b) => b.id === k || b.name === k)?.name
+}
+
 export const botHomeOf = (rows: { worktreeId: string; bot?: string; botHome?: boolean }[], bot: string) =>
   rows.find((r) => r.botHome && r.bot === bot)?.worktreeId
 
@@ -199,7 +205,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     // worktree ps names bots but has no ids, so look the name up first.
     const bots: { id: string; name: string }[] = JSON.parse((await run('orca', ['bot', 'list', '--json'], { env })).stdout).result?.bots ?? []
     // An id survives renaming the bot; a name is easier to type.
-    const bot = bots.find((b) => b.id === botKey || b.name === botKey)?.name
+    const bot = botNameOf(bots, botKey)
     if (!bot) throw new Error(`bot「${botKey}」が見つかりません`)
     const { stdout } = await run('orca', ['worktree', 'ps', '--json'], { env })
     const home = botHomeOf(JSON.parse(stdout).result?.worktrees ?? [], bot)
