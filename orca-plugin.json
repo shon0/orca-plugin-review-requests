@@ -4,6 +4,13 @@
   "name": "GitHub Review Requests",
   "version": "0.1.0",
   "description": "自分にレビュー依頼されている PR と、自分がレビューした PR を一覧し、PR ごとに worktree とエージェントのセッションを作る。定期的に確認して自動で起動もできる。",
+  "screenshots": [
+    {
+      "path": "images/screenshot.png",
+      "alt": "Reviews と My PRs をリポジトリごとに並べたパネル（見本のデータで、2 つを横に並べてある）",
+      "theme": "dark"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.259"
   },
