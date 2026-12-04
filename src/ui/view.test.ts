@@ -16,7 +16,7 @@ test('renders cards with state, age, reviewed and stack steps', () => {
   assert.match(html, /Stacked PR - #103/)
   assert.match(html, /<span class="step">3<\/span>/)
   assert.equal(html.includes('#103 の次'), false) // the parent is listed in the same stack
-  assert.match(html, /class="comment" title="不具合 2・要件 1・テスト 0"/)
+  assert.match(html, /class="comment" title="指摘 3 件"/)
   assert.equal(html.match(/class="comment"/g)?.length, 2) // only the PRs with a comment
 })
 
