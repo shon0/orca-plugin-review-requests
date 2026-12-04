@@ -12,26 +12,20 @@ Orca の右サイドバーに、レビューする PR と自分が作った PR �
 
 ターミナルで次の順に実行する。
 
-1. Git が GitHub のリポジトリを読めるようにする。`gh` の認証を Git でも使うための設定で、一度すればよい
-
-   ```sh
-   gh auth setup-git
-   ```
-
-2. プラグインを入れる
+1. プラグインを入れる
 
    ```sh
    orca plugin install shon0/orca-plugin-review-requests
    ```
 
    このプラグインはコードを動かすので、初回は承認が要ると言われて止まる（`approval_required`）。プラグインに与える権限と、`--approve <fingerprint>` を付けたコマンドが表示される
-3. 表示された権限を確かめ、表示されたコマンドをそのまま実行する
+2. 表示された権限を確かめ、表示されたコマンドをそのまま実行する
 
    ```sh
    orca plugin install shon0/orca-plugin-review-requests --approve <表示された fingerprint>
    ```
 
-4. 入ったことを確かめる。`shon0.review-requests` が `running` か `idle` になっていればよい
+3. 入ったことを確かめる。`shon0.review-requests` が `running` か `idle` になっていればよい
 
    ```sh
    orca plugin list
@@ -39,8 +33,13 @@ Orca の右サイドバーに、レビューする PR と自分が作った PR �
 
 ### うまくいかないとき
 
-- `git_auth_failed` と出る: Git がリポジトリを読めていない。`gh auth status` でログインを確かめ、手順 1 をやり直す
-- `plugin_system_disabled` と出る: Orca のプラグインが切ってある。Settings → Plugins で「Turn on plugins」を押してから、手順 2 をやり直す
+- `git_auth_failed` と出る: Git がリポジトリを読めていない。`gh auth status` でログインを確かめてから、`gh` の認証を Git でも使うように次のコマンドを実行し、手順 1 をやり直す
+
+  ```sh
+  gh auth setup-git
+  ```
+
+- `plugin_system_disabled` と出る: Orca のプラグインが切ってある。Settings → Plugins で「Turn on plugins」を押してから、手順 1 をやり直す
 
 ### 更新と削除
 
