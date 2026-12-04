@@ -6,7 +6,6 @@ Orca の右サイドバーに、レビューする PR と自分が作った PR �
 
 - Orca 1.4.259 以降
 - `gh` にログインしている（`gh api graphql` の検索で PR を取る）
-- このリポジトリ（`shon0/orca-plugin-review-requests`）を読める。private なので、読めなければ shon0 に招待を頼む
 - PR のリポジトリが Orca にプロジェクトとして登録されている（このマシンのもの）
 
 ## インストール
