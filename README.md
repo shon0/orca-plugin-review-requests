@@ -131,7 +131,7 @@ Orca の Settings → Plugins → GitHub Review Requests で変える。
 | マージされた PR の worktree を自動で消す | 詳しくは[片付け](#片付け) | オン |
 | 確認する間隔（分） | 一覧を取り直す間隔。ステータスバーの件数もこの間隔で更新する。1〜120 | 5 |
 | 最初のプロンプト | エージェントに最初に送るプロンプト。`{url}` `{number}` `{title}` `{repo}` `{author}` `{branch}` を PR の値に置き換える。空なら送らない | `{url} をレビューしてください。` |
-| worktree を置く bot | 作った worktree をこの bot のホームの下に移す。bot の名前か id を入れる。id は `orca bot list` を実行すると `id address: bot:` のあとに出る。id なら、bot の名前を変えても移せる。空なら移さず、worktree はプロジェクトの下に残る | 空 |
+| worktree を置く bot | 作った worktree を、この bot のホームの下に移す。bot の名前か id を入れる。空なら移さず、worktree はプロジェクトの下に残る。詳しくは [bot の下にまとめる](#bot-の下にまとめる) | 空 |
 | 見本のデータを表示する | 本物の PR の代わりに、見本の PR（`src/sample.ts`）をパネルに出す。パネルの見た目を確かめるためのもので、見本の PR では自動起動も worktree の自動削除もしない | オフ |
 
 ## worktree の作られかたと片付け
@@ -142,7 +142,7 @@ Orca の Settings → Plugins → GitHub Review Requests で変える。
 2. この PR のためにプラグインが作った worktree か、同じプロジェクトの `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
 3. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>` で PR の head を取る（fork の PR でも取れる）
 4. `origin/pr/<番号>` を base に worktree を作り（名前は[次の節](#名前の決めかた)）、エージェントを起動して開く
-5. 設定の「worktree を置く bot」に bot を入れてあれば、プロジェクトの一覧が埋もれないように、作った worktree をその bot のホームの下に移す。`orca bot list` で bot を引いてからホームを探す。bot が見つからないときや移せなかったときは、そのままにしてログに残す
+5. 設定の「worktree を置く bot」に bot を入れてあれば、作った worktree をその bot のホームの下に移す（[bot の下にまとめる](#bot-の下にまとめる)）
 
 ### 名前の決めかた
 
@@ -153,6 +153,24 @@ PR のタイトルの先頭のチケット ID（`[SMAL-2618] …` や `SMAL-2806
 | タイトルにチケット ID がある | `<リポジトリ名>_SMAL-2618` |
 | タイトルにチケット ID がない | `<リポジトリ名>_<番号>` |
 | 同じプロジェクトに同じ名前の worktree がもうある（同じチケットの別の PR のものなど） | `<リポジトリ名>_SMAL-2618-<番号>` |
+
+### bot の下にまとめる
+
+レビューの worktree はプロジェクトの下に作るので、レビューが増えるとプロジェクトの一覧が埋もれる。設定の「worktree を置く bot」に Orca の bot を入れておくと、作った worktree をその bot のホームの下に移す。
+
+入れる値は `orca bot list` の出力から写す。たとえば次のように出る。
+
+```text
+bot:CodeReview (claude)  id address: bot:1a2b3c4d-0000-0000-0000-000000000000
+```
+
+- 名前で入れるとき: `CodeReview`
+- id で入れるとき: `1a2b3c4d-0000-0000-0000-000000000000`
+
+先頭の `bot:` は付けても付けなくてもよい。名前は大文字と小文字も合わせる。id で入れておけば、あとで bot の名前を変えても移せる。
+
+- 移すのは、設定を入れたあとに作る worktree だけで、作ってある worktree は移さない
+- bot が見つからないときや、bot のホームが見つからないとき、移す操作が失敗したときは、worktree をプロジェクトの下に残す。わけは `orca plugin logs shon0.review-requests` で見られる
 
 ### 片付け
 
