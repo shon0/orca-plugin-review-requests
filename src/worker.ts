@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // Lists PRs awaiting your review with gh, and opens each in a new worktree with an agent.
 // While enabled it also polls, and with autoStart on starts sessions for new PRs it finds on any fetch.
 import { execFile } from 'node:child_process'
