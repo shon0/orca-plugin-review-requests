@@ -67,7 +67,7 @@ const SEARCH = `query($q: String!) { search(query: $q, type: ISSUE, first: 100) 
 } } } }`
 
 /** A search result as a ReviewPr; `parent` is the open PR its base branch is the head of, unless that is a Draft. */
-// shortcut: Draft parents are taken for feature-branch PRs (as in selene); a Draft stacked parent goes unseen.
+// shortcut: Draft parents are taken for feature-branch PRs; a Draft stacked parent goes unseen.
 export function prOf(node: any): ReviewPr {
   const parent = (node.baseRef?.associatedPullRequests?.nodes ?? []).find((p: any) => !p.isDraft)?.number
   return {
@@ -124,7 +124,7 @@ async function listPrs(login: string): Promise<ReviewPr[]> {
   return mergePrs(requested, reviewed.map((pr, i) => (approved[i] ? { ...pr, approved: true } : pr)))
 }
 
-/** <repo>_<ticket ID> when the title starts with one, as in "[SMAL-2618] …" or "SMAL-2806 …"; else <repo>_<number>. */
+/** <repo>_<ticket ID> when the title starts with one, as in "[ABC-2618] …" or "ABC-2806 …"; else <repo>_<number>. */
 export function workspaceNameOf(pr: ReviewPr): string {
   return `${pr.repo.split('/').pop()}_${ticketOf(pr.title) ?? pr.number}`
 }

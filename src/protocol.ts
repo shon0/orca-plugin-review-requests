@@ -1,7 +1,7 @@
 // The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
 export {}
 
-/** The ticket ID a PR title starts with, as in "[SMAL-2618] …" or "SMAL-2806 …"; else null. */
+/** The ticket ID a PR title starts with, as in "[ABC-2618] …" or "ABC-2806 …"; else null. */
 // shortcut: a title starting with a look-alike such as "UTF-8 …" yields UTF-8; harmless, only a name.
 export function ticketOf(title: string): string | null {
   return title.match(/^\[?([A-Z][A-Z0-9]+-\d+)\]?(?=\s|$)/)?.[1] ?? null

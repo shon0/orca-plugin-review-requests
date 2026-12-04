@@ -38,7 +38,7 @@ test('groups a stack bottom first where its first row comes, and keeps lone PRs 
 
 test('names a stack after the ticket ID of its bottom PR, else its number', () => {
   const row = (title: string) => ({ pr: { ...pr, title }, rank: 3 })
-  assert.equal(stackNameOf([row('[SMAL-2835] 決済'), row('続き')]), 'Stacked PR - SMAL-2835')
+  assert.equal(stackNameOf([row('[ABC-2835] 決済'), row('続き')]), 'Stacked PR - ABC-2835')
   assert.equal(stackNameOf([row('Fix it')]), 'Stacked PR - #7')
 })
 
