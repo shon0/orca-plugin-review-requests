@@ -9,7 +9,7 @@ test('fills known placeholders and leaves unknown ones', () => {
 
 test('reads the host and owner/repo from remote URLs', () => {
   assert.deepEqual(remoteOf('https://github.com/shon0/lab.git\n'), { host: 'github.com', repo: 'shon0/lab', ssh: false })
-  assert.deepEqual(remoteOf('git@github.com:Sumashin/smaluna-meta.git'), { host: 'github.com', repo: 'sumashin/smaluna-meta', ssh: true })
+  assert.deepEqual(remoteOf('git@github.com:Acme/api.git'), { host: 'github.com', repo: 'acme/api', ssh: true })
   assert.deepEqual(remoteOf('https://github.com/a/b'), { host: 'github.com', repo: 'a/b', ssh: false })
   assert.deepEqual(remoteOf('git@github-work:a/b.git'), { host: 'github-work', repo: 'a/b', ssh: true })
   assert.deepEqual(remoteOf('github-work:a/b'), { host: 'github-work', repo: 'a/b', ssh: true })
@@ -69,10 +69,10 @@ test('merges reviewed PRs after dropping requested ones, newest first', () => {
 })
 
 test('names the workspace after the repository and the ticket ID that starts the title, else the PR number', () => {
-  const pr = (title: string) => ({ repo: 'a/selene', number: 7, title, url: '', author: '', updatedAt: '' })
-  assert.equal(workspaceNameOf(pr('[SMAL-2618] 確認画面を作る')), 'selene_SMAL-2618')
-  assert.equal(workspaceNameOf(pr('SMAL-2806 URL を削除する')), 'selene_SMAL-2806')
-  assert.equal(workspaceNameOf(pr('Merge release into master')), 'selene_7')
+  const pr = (title: string) => ({ repo: 'a/web', number: 7, title, url: '', author: '', updatedAt: '' })
+  assert.equal(workspaceNameOf(pr('[ABC-2618] 確認画面を作る')), 'web_ABC-2618')
+  assert.equal(workspaceNameOf(pr('ABC-2806 URL を削除する')), 'web_ABC-2806')
+  assert.equal(workspaceNameOf(pr('Merge release into master')), 'web_7')
 })
 
 test('closes the first shell at once and setup only once quiet', () => {
@@ -110,17 +110,17 @@ test('reads your PR: comments in the conversation and threads, the last commit c
 })
 
 test('finds the bot by id or name, with or without the bot: prefix', () => {
-  const bots = [{ id: 'f52f', name: 'Revy' }]
-  for (const key of ['Revy', 'bot:Revy', 'f52f', 'bot:f52f']) assert.equal(botNameOf(bots, key), 'Revy')
-  assert.equal(botNameOf(bots, 'revy'), undefined)
+  const bots = [{ id: 'f52f', name: 'Robo' }]
+  for (const key of ['Robo', 'bot:Robo', 'f52f', 'bot:f52f']) assert.equal(botNameOf(bots, key), 'Robo')
+  assert.equal(botNameOf(bots, 'robo'), undefined)
 })
 
 test("finds the named bot's home, not another bot's or a worktree", () => {
   const rows = [
-    { worktreeId: 'a::/x', bot: 'Revy' },
+    { worktreeId: 'a::/x', bot: 'Robo' },
     { worktreeId: 'folder:other', bot: 'Workspace cleanup', botHome: true },
-    { worktreeId: 'folder:home', bot: 'Revy', botHome: true }
+    { worktreeId: 'folder:home', bot: 'Robo', botHome: true }
   ]
-  assert.equal(botHomeOf(rows, 'Revy'), 'folder:home')
+  assert.equal(botHomeOf(rows, 'Robo'), 'folder:home')
   assert.equal(botHomeOf(rows, 'nobody'), undefined)
 })
