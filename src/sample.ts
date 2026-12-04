@@ -32,8 +32,8 @@ export function samplePrList(now: number): PrList {
       'acme/api#104': { state: 'done', unread: false }
     },
     comments: {
-      'acme/api#103': '不具合 2・要件 1・テスト 0',
-      'acme/api#104': '不具合 0・要件 0・テスト 0'
+      'acme/api#103': '指摘 3 件',
+      'acme/api#104': '指摘なし'
     }
   }
 }
