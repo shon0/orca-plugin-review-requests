@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, botHomeOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, remoteOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, botHomeOf, botNameOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, remoteOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -107,6 +107,12 @@ test('reads your PR: comments in the conversation and threads, the last commit c
   const mine = myPrOf(node)
   assert.deepEqual([mine.draft, mine.decision, mine.comments, mine.ci, mine.conflict], [true, 'CHANGES_REQUESTED', 6, 'FAILURE', true])
   assert.equal(myPrOf({ ...node, commits: { nodes: [{ commit: { statusCheckRollup: null } }] }, mergeable: 'UNKNOWN' }).ci, null)
+})
+
+test('finds the bot by id or name, with or without the bot: prefix', () => {
+  const bots = [{ id: 'f52f', name: 'Revy' }]
+  for (const key of ['Revy', 'bot:Revy', 'f52f', 'bot:f52f']) assert.equal(botNameOf(bots, key), 'Revy')
+  assert.equal(botNameOf(bots, 'revy'), undefined)
 })
 
 test("finds the named bot's home, not another bot's or a worktree", () => {
