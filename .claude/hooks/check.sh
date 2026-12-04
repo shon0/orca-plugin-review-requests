@@ -9,7 +9,7 @@ if ! out=$(orca plugin test . 2>&1); then
   exit 2
 fi
 if ! out=$(npm run --silent typecheck 2>&1); then
-  { echo '型検査（npm run typecheck）が失敗しました。直してください。node_modules がなければ npm install を実行してください。'; printf '%s\n' "$out" | tail -40; } >&2
+  { echo '型検査（npm run typecheck）が失敗しました。直してください。node_modules がなければ npm ci を実行してください。'; printf '%s\n' "$out" | tail -40; } >&2
   exit 2
 fi
 if ! out=$(orca plugin validate . --json 2>&1); then

@@ -188,7 +188,7 @@ bot:CodeReview (claude)  id address: bot:1a2b3c4d-0000-0000-0000-000000000000
 orca plugin dev watch . --check --json   # 読み込んで、保存ごとに再読み込み
 orca plugin test . --json
 orca plugin validate . --json
-npm install && npm run typecheck          # 型検査（Orca の型を .orca/types に書き出してから tsc）
+npm ci && npm run typecheck               # 型検査（Orca の型を .orca/types に書き出してから tsc）
 ```
 
 パネルは Orca の components ではなく、自前の HTML（`panel/index.html` と `panel/panel.css`）で描く。色は Orca のテーマの変数から取るので、テーマとライト・ダークの切り替えに合わせて変わる。コードは 3 つに分けてある。
