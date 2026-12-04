@@ -51,7 +51,7 @@ My PRs のカードには次のバッジを出す。カードを押すと、PR �
 
 ## 動き
 
-1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す
+1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す。URL は HTTPS でも SSH（`git@github.com:owner/repo.git` や `ssh://git@ssh.github.com:443/owner/repo.git`）でもよい。`~/.ssh/config` の Host の別名（`git@github-work:owner/repo.git` など）は、`ssh -G` で引いたホスト名が `github.com` か `ssh.github.com` なら GitHub のものとみなす
 2. この PR のためにプラグインが作った worktree か、同じプロジェクトの `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
 3. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>` で PR の head を取る（fork の PR でも取れる）
 4. `origin/pr/<番号>` を base に worktree を作り、エージェントを起動して開く。名前は PR のタイトルの先頭のチケット ID（`[SMAL-2618] …` や `SMAL-2806 …`）とリポジトリ名を使って `<リポジトリ名>_SMAL-2618` にし、チケット ID がなければ `<リポジトリ名>_<番号>` にする。同じプロジェクトに同じ名前の worktree がもうあれば（同じチケットの別の PR のものなど）、`<リポジトリ名>_SMAL-2618-<番号>` にする。設定の「worktree を置く bot」に bot を入れてあれば、プロジェクトの一覧が埋もれないように、作った worktree をその bot のホームの下に移す。`orca bot list` で bot を引いてからホームを探す。bot が見つからないときや移せなかったときは、そのままにしてログに残す。設定が空なら移さない
