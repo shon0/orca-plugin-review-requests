@@ -138,7 +138,7 @@ Orca の Settings → Plugins → GitHub Review Requests で変える。
 
 ### 作るまでの手順
 
-1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す
+1. PR のリポジトリと `origin` の URL が一致する Orca のプロジェクトを探す。URL は HTTPS でも SSH（`git@github.com:owner/repo.git` や `ssh://git@ssh.github.com:443/owner/repo.git`）でもよい。`~/.ssh/config` の Host の別名（`git@github-work:owner/repo.git` など）は、`ssh -G` で引いたホスト名が `github.com` か `ssh.github.com` なら GitHub のものとみなす
 2. この PR のためにプラグインが作った worktree か、同じプロジェクトの `review-<番号>` の worktree がすでにあれば、新しく作らずにそれを開く（自動起動では何もしない）
 3. `git fetch origin +refs/pull/<番号>/head:refs/remotes/origin/pr/<番号>` で PR の head を取る（fork の PR でも取れる）
 4. `origin/pr/<番号>` を base に worktree を作り（名前は[次の節](#名前の決めかた)）、エージェントを起動して開く
