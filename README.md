@@ -39,7 +39,7 @@ Orca の右サイドバーに、レビューする PR と自分が作った PR �
 
 ### うまくいかないとき
 
-- `git_auth_failed` と出る: Git がリポジトリを読めていない。`gh auth status` でログインを確かめ、手順 1 をやり直す。リポジトリに招待されているかも確かめる
+- `git_auth_failed` と出る: Git がリポジトリを読めていない。`gh auth status` でログインを確かめ、手順 1 をやり直す。
 - `plugin_system_disabled` と出る: Orca のプラグインが切ってある。Settings → Plugins で「Turn on plugins」を押してから、手順 2 をやり直す
 
 ### 更新と削除
