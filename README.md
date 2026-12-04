@@ -173,6 +173,7 @@ bot:CodeReview (claude)  id address: bot:1a2b3c4d-0000-0000-0000-000000000000
 
 先頭の `bot:` は付けても付けなくてもよい。名前は大文字と小文字も合わせる。id で入れておけば、あとで bot の名前を変えても移せる。
 
+- 設定が空のとき（空白だけのときも含む）は bot を探さず、worktree をプロジェクトの下に作ったままにする。Orca でふつうに worktree を作ったときと同じ場所で、ログにも何も残さない
 - 移すのは、設定を入れたあとに作る worktree だけで、作ってある worktree は移さない
 - bot が見つからないときや、bot のホームが見つからないとき、移す操作が失敗したときは、worktree をプロジェクトの下に残す。わけは `orca plugin logs shon0.review-requests` で見られる
 
