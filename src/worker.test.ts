@@ -80,10 +80,12 @@ test('closes the first shell at once and setup only once quiet', () => {
   const terminals = [
     { handle: 'a', title: 'Terminal 1', lastOutputAt: now },
     { handle: 'b', title: 'セットアップ', lastOutputAt: now - 60_000 },
-    { handle: 'c', title: 'Terminal 2', lastOutputAt: 0 }
+    { handle: 'c', title: 'Terminal 2', lastOutputAt: 0 },
+    { handle: 'd', title: 'web_7', worktreePath: '/w/web_7', lastOutputAt: now },
+    { handle: 'e', title: 'web', worktreePath: '/w/web_7', lastOutputAt: now }
   ]
-  assert.deepEqual(firstTabsToClose(terminals, now), ['a'])
-  assert.deepEqual(firstTabsToClose(terminals, now + 60_000), ['a', 'b'])
+  assert.deepEqual(firstTabsToClose(terminals, now), ['a', 'd'])
+  assert.deepEqual(firstTabsToClose(terminals, now + 60_000), ['a', 'b', 'd'])
 })
 
 test('a PR sits on the open non-Draft PR whose head is its base', () => {

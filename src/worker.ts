@@ -2,6 +2,7 @@
 // Lists PRs awaiting your review with gh, and opens each in a new worktree with an agent.
 // While enabled it also polls, and with autoStart on starts sessions for new PRs it finds on any fetch.
 import { execFile } from 'node:child_process'
+import { basename } from 'node:path'
 import { promisify } from 'node:util'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { ticketOf, type AgentStatus, type MyPr, type PrList, type ReviewPr } from './protocol'
@@ -144,12 +145,13 @@ export function approvedBy(reviews: Review[], login: string): boolean {
   return verdicts.at(-1)?.state === 'APPROVED'
 }
 
-type Terminal = { handle: string; title?: string; lastOutputAt?: number }
+type Terminal = { handle: string; title?: string; lastOutputAt?: number; worktreePath?: string }
 
 /** Handles of the tabs Orca opens with a new worktree: its first shell now, and setup once quiet for a while. */
 // shortcut: matched by Orca's default titles; a terminal you open and title the same in that first half hour closes too.
+// Older Orca titles the first shell 'Terminal 1'; newer Orca titles it with the worktree's folder name.
 export function firstTabsToClose(terminals: Terminal[], now: number): string[] {
-  return terminals.filter((t) => t.title === 'Terminal 1' ||
+  return terminals.filter((t) => t.title === 'Terminal 1' || (t.worktreePath && t.title === basename(t.worktreePath)) ||
     (t.title === 'セットアップ' && now - (t.lastOutputAt ?? now) >= SETUP_QUIET_MS)).map((t) => t.handle)
 }
 
