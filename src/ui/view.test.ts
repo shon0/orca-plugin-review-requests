@@ -17,7 +17,8 @@ test('renders cards with state, age, reviewed and stack steps', () => {
   assert.match(html, /<span class="step">3<\/span>/)
   assert.equal(html.includes('#103 の次'), false) // the parent is listed in the same stack
   assert.match(html, /class="comment" title="指摘 3 件"/)
-  assert.equal(html.match(/class="comment"/g)?.length, 2) // only the PRs with a comment
+  assert.equal(html.match(/class="comment"/g)?.length, 3) // only the PRs with a comment
+  assert.match(html, />見張り中</) // #107: working with a comment
 })
 
 test('escapes PR values and disables every card while one starts', () => {

@@ -11,9 +11,11 @@ export function rowsOf(list: PrList): PrRow[] {
   const rowOf = (pr: ReviewPr): PrRow => {
     const status = list.agents?.[keyOf(pr)]
     if (status?.state === 'permission') return { pr, badge: { text: 'blocked', tone: 'warning' }, rank: 0 }
-    if (status?.state === 'working') return { pr, badge: { text: 'running', tone: 'neutral' }, rank: 2 }
     // Not only 'done': workspace.list reports a finished chat agent as 'inactive', still unread.
     if (status?.unread) return { pr, badge: { text: 'unread', tone: 'info' }, rank: 1 }
+    // Before 'working': an agent watching a PR in the background stays working after its report is unread.
+    // A worktree comment means the first review is done, so a still-working agent is watching the PR for pushes.
+    if (status?.state === 'working') return { pr, badge: { text: list.comments?.[keyOf(pr)] ? '見張り中' : 'running', tone: 'neutral' }, rank: 2 }
     return { pr, rank: 3 }
   }
   return list.prs.map(rowOf).sort((a, b) => a.rank - b.rank) // stable, so the list's order stays within a rank

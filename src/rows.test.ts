@@ -7,17 +7,20 @@ const pr: ReviewPr = { repo: 'a/b', number: 7, title: 'Fix it', url: 'https://x/
 test('rows name the agent state in a badge, the ones that need you first', () => {
   const at = (number: number): ReviewPr => ({ ...pr, number })
   const rows = rowsOf({
-    prs: [at(1), at(2), at(3), at(4), at(5), at(6)],
+    prs: [at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8)],
     fetchedAt: 0,
     agents: {
       'a/b#2': { state: 'done', unread: true },
       'a/b#3': { state: 'working', unread: false },
       'a/b#4': { state: 'permission', unread: false },
       'a/b#5': { state: 'done', unread: false },
-      'a/b#6': { state: 'inactive', unread: true }
-    }
+      'a/b#6': { state: 'inactive', unread: true },
+      'a/b#7': { state: 'working', unread: true },
+      'a/b#8': { state: 'working', unread: false }
+    },
+    comments: { 'a/b#8': '不具合 0' }
   })
-  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [6, 'unread'], [3, 'running'], [1, undefined], [5, undefined]])
+  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [6, 'unread'], [7, 'unread'], [3, 'running'], [8, '見張り中'], [1, undefined], [5, undefined]])
 })
 
 test('groups rows by repository, only repositories with PRs, in first-row order', () => {

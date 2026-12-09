@@ -29,11 +29,13 @@ export function samplePrList(now: number): PrList {
       'acme/web#101': { state: 'working', unread: false },
       'acme/web#102': { state: 'permission', unread: true },
       'acme/api#103': { state: 'done', unread: true },
-      'acme/api#104': { state: 'done', unread: false }
+      'acme/api#104': { state: 'done', unread: false },
+      'acme/web#107': { state: 'working', unread: false }
     },
     comments: {
       'acme/api#103': '指摘 3 件',
-      'acme/api#104': '指摘なし'
+      'acme/api#104': '指摘なし',
+      'acme/web#107': '指摘なし'
     }
   }
 }
