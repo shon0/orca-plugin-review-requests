@@ -186,6 +186,12 @@ export function commentsOf(ids: Record<string, string>, workspaces: Workspace[],
   }))
 }
 
+/** `fn`, but a call made while one is running joins that run instead of starting another. */
+export function joined(fn: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | undefined
+  return () => (running ??= fn().finally(() => { running = undefined }))
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined
 let stopped = false // set by deactivate, so a poll still running then schedules no next one
 
@@ -307,6 +313,12 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
     }
   }
+
+  // The poll and the reload button can overlap; two runs at once would fail the second rm and report the worktree as kept.
+  const removeMerged = joined(async () => {
+    if (await demo() || (await orca.settings.get('autoRemove')) === false) return // sample PRs are not real
+    await removeDone()
+  })
 
   /** Opens the PR's existing review worktree, or creates one and starts the agent. */
   async function startPr(pr: ReviewPr, open: boolean): Promise<{ workspaceId: string; created: boolean }> {
@@ -436,7 +448,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     await fetchPrs()
     if (await demo()) return // sample PRs are not real: never start or remove anything for them
     await closeFirstTabs()
-    if ((await orca.settings.get('autoRemove')) !== false) await removeDone()
+    await removeMerged()
   }
 
   async function loop(): Promise<void> {
@@ -460,7 +472,13 @@ export default function activate(orca: OrcaWorkerApi): void {
   }
   orca.events.on('agent.status.changed', postAgentStates)
   orca.events.on('workspace.changed', postAgentStates)
-  orca.panels.handle('prs.list', async ({ refresh }) => (!refresh && latest) || fetchPrs())
+  orca.panels.handle('prs.list', async ({ refresh }) => {
+    if (!refresh) return latest || fetchPrs()
+    const list = await fetchPrs()
+    // The reload button also removes merged PRs' worktrees. Not awaited: the list must not wait for git.
+    removeMerged().catch((e) => orca.log(`remove after a reload failed: ${(e as Error).message}`))
+    return list
+  })
   orca.panels.handle('prs.start', async (pr) => ({ workspaceId: (await startOnce(pr, true)).workspaceId }))
   orca.panels.handle('prs.browse', async (pr) => {
     const { workspaceId } = await startOnce(pr, true)

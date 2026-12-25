@@ -1,6 +1,6 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as worker from './worker'
-import { agentStatesOf, approvedBy, botHomeOf, botNameOf, commentsOf, fillPrompt, firstTabsToClose, mergePrs, myPrOf, pickNew, prOf, remoteOf, workspaceNameOf } from './worker'
+import { agentStatesOf, approvedBy, botHomeOf, botNameOf, commentsOf, fillPrompt, firstTabsToClose, joined, mergePrs, myPrOf, pickNew, prOf, remoteOf, workspaceNameOf } from './worker'
 
 test('fills known placeholders and leaves unknown ones', () => {
   const pr = { repo: 'a/b', number: 7, title: 'T', url: 'https://x/7', author: 'me', updatedAt: '' }
@@ -125,4 +125,19 @@ test("finds the named bot's home, not another bot's or a worktree", () => {
   ]
   assert.equal(botHomeOf(rows, 'Robo'), 'folder:home')
   assert.equal(botHomeOf(rows, 'nobody'), undefined)
+})
+
+test('a call made during a run joins it; a later call runs again', async () => {
+  let runs = 0
+  let finish = () => {}
+  const run = joined(() => { runs++; return new Promise<void>((resolve) => { finish = resolve }) })
+  const first = run()
+  assert.equal(run(), first)
+  assert.equal(runs, 1)
+  finish()
+  await first
+  const second = run()
+  assert.equal(runs, 2)
+  finish()
+  await second
 })
