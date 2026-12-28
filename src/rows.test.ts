@@ -4,7 +4,7 @@ import { groupsOf, rowsOf, sectionsOf, stackNameOf, mineOf } from './rows.ts'
 
 const pr: ReviewPr = { repo: 'a/b', number: 7, title: 'Fix it', url: 'https://x/7', author: 'me', updatedAt: '2026-11-18T00:00:00Z' }
 
-test('rows name the agent state in a badge, the ones that need you first', () => {
+test('rows name the agent state in a badge, in the order of the list', () => {
   const at = (number: number): ReviewPr => ({ ...pr, number })
   const rows = rowsOf({
     prs: [at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8)],
@@ -20,7 +20,7 @@ test('rows name the agent state in a badge, the ones that need you first', () =>
     },
     comments: { 'a/b#8': '不具合 0' }
   })
-  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[4, 'blocked'], [2, 'unread'], [6, 'unread'], [7, 'unread'], [3, 'running'], [8, '見張り中'], [1, undefined], [5, undefined]])
+  assert.deepEqual(rows.map((r) => [r.pr.number, r.badge?.text]), [[1, undefined], [2, 'unread'], [3, 'running'], [4, 'blocked'], [5, undefined], [6, 'unread'], [7, 'unread'], [8, '見張り中']])
 })
 
 test('groups rows by repository, only repositories with PRs, in first-row order', () => {
@@ -29,18 +29,18 @@ test('groups rows by repository, only repositories with PRs, in first-row order'
     fetchedAt: 0,
     agents: { 'a/b#2': { state: 'permission', unread: false } }
   })
-  assert.deepEqual(sections.map((s) => [s.repo, s.groups.flatMap((g) => g.rows.map((r) => r.pr.number))]), [['a/b', [2]], ['x/y', [1, 3]]])
+  assert.deepEqual(sections.map((s) => [s.repo, s.groups.flatMap((g) => g.rows.map((r) => r.pr.number))]), [['x/y', [1, 3]], ['a/b', [2]]])
 })
 
 test('groups a stack bottom first where its first row comes, and keeps lone PRs together', () => {
-  const at = (number: number, parent?: number) => ({ pr: { ...pr, number, parent }, rank: 3 })
+  const at = (number: number, parent?: number) => ({ pr: { ...pr, number, parent } })
   // 3 sits on 2 on 1; 5 sits on 9, which is not listed; 6 and 7 are lone
   const groups = groupsOf([at(6), at(3, 2), at(7), at(5, 9), at(1), at(2, 1)])
   assert.deepEqual(groups.map((g) => [g.stack, g.rows.map((r) => r.pr.number)]), [[false, [6]], [true, [1, 2, 3]], [false, [7, 5]]])
 })
 
 test('names a stack after the ticket ID of its bottom PR, else its number', () => {
-  const row = (title: string) => ({ pr: { ...pr, title }, rank: 3 })
+  const row = (title: string) => ({ pr: { ...pr, title } })
   assert.equal(stackNameOf([row('[ABC-2835] 決済'), row('続き')]), 'Stacked PR - ABC-2835')
   assert.equal(stackNameOf([row('Fix it')]), 'Stacked PR - #7')
 })

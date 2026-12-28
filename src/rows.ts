@@ -2,23 +2,24 @@
 import { ticketOf, type MyPr, type PrList, type ReviewPr } from './protocol.ts'
 
 export type Badge = { text: string; tone: 'warning' | 'info' | 'neutral' }
-export type PrRow = { pr: ReviewPr; badge?: Badge; rank: number }
+export type PrRow = { pr: ReviewPr; badge?: Badge }
 
 export const keyOf = (pr: ReviewPr) => `${pr.repo}#${pr.number}`
 
-/** A badge names the agent's state; the two that wait on you stand out. Badged rows come first, newest first within a state. */
+/** A badge names the agent's state; the two that wait on you stand out. The rows keep the list's order: opening a PR
+ * changes its state, so ordering by state would move cards under the pointer. */
 export function rowsOf(list: PrList): PrRow[] {
   const rowOf = (pr: ReviewPr): PrRow => {
     const status = list.agents?.[keyOf(pr)]
-    if (status?.state === 'permission') return { pr, badge: { text: 'blocked', tone: 'warning' }, rank: 0 }
+    if (status?.state === 'permission') return { pr, badge: { text: 'blocked', tone: 'warning' } }
     // Not only 'done': workspace.list reports a finished chat agent as 'inactive', still unread.
-    if (status?.unread) return { pr, badge: { text: 'unread', tone: 'info' }, rank: 1 }
+    if (status?.unread) return { pr, badge: { text: 'unread', tone: 'info' } }
     // Before 'working': an agent watching a PR in the background stays working after its report is unread.
     // A worktree comment means the first review is done, so a still-working agent is watching the PR for pushes.
-    if (status?.state === 'working') return { pr, badge: { text: list.comments?.[keyOf(pr)] ? '見張り中' : 'running', tone: 'neutral' }, rank: 2 }
-    return { pr, rank: 3 }
+    if (status?.state === 'working') return { pr, badge: { text: list.comments?.[keyOf(pr)] ? '見張り中' : 'running', tone: 'neutral' } }
+    return { pr }
   }
-  return list.prs.map(rowOf).sort((a, b) => a.rank - b.rank) // stable, so the list's order stays within a rank
+  return list.prs.map(rowOf)
 }
 
 export type Group = { stack: boolean; rows: PrRow[] }
